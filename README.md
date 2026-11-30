@@ -91,6 +91,24 @@ non-commercial use, and put the **API Read Access Token** after `TMDB_TOKEN=` in
 `backend/.env`; restart the backend. Until then anime works and movies and
 series show what to do.
 
+## Running by itself at home
+
+`bash ops/install.sh` (once) makes macOS run MovieNest whenever this Mac is on
+the home Wi-Fi, with nobody starting anything:
+
+- a watcher (`ops/watch.sh`) runs at login, every minute and whenever the network
+  changes. On the home router's network (`HOME_ROUTER_MAC`) it starts MySQL,
+  the API and the website; elsewhere it stops the API and the website (MySQL is
+  left running for other projects).
+- launchd restarts the API or the website if either stops. The website is
+  rebuilt first when the code changed since the last build.
+- `bash ops/status.sh` shows what is running; logs are in
+  `~/Library/Logs/MovieNest/`. `bash ops/uninstall.sh` removes it all.
+- The Mac must be awake for others to watch: System Settings → Battery →
+  Options → "Prevent automatic sleeping on power adapter when the display is
+  off", plugged in, lid open (a closed MacBook sleeps).
+- After moving the project or changing Node version, run `bash ops/install.sh` again.
+
 ## Settings
 
 Every setting is in `backend/.env.example` and `frontend/.env.example`, with what
