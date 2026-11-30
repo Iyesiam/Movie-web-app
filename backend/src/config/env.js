@@ -1,0 +1,46 @@
+import dotenv from "dotenv";
+
+dotenv.config({ quiet: true });
+
+// No fallbacks for anything that identifies or unlocks the database
+function required(name) {
+  const value = process.env[name];
+  if (value === undefined || value === "") {
+    throw new Error(`Missing required environment variable ${name} (see backend/.env.example)`);
+  }
+  return value;
+}
+
+export const env = {
+  nodeEnv: process.env.NODE_ENV || "development",
+  port: Number(process.env.PORT || 5080),
+  frontendOrigin: process.env.FRONTEND_ORIGIN || "http://localhost:3020",
+  // Sessions end after this many hours, or SESSION_REMEMBER_DAYS with "Keep me signed in"
+  sessionTtlHours: Number(process.env.SESSION_TTL_HOURS || 12),
+  sessionRememberDays: Number(process.env.SESSION_REMEMBER_DAYS || 30),
+  // Sign-in attempts allowed per IP address every 15 minutes
+  authRateLimit: Number(process.env.AUTH_RATE_LIMIT || 20),
+  tmdb: {
+    // TMDB's "API Read Access Token" (long) or the older "API Key" (32 characters).
+    // Without it, movies and series answer 503 with a message saying so.
+    token: process.env.TMDB_TOKEN || "",
+    apiUrl: process.env.TMDB_API_URL || "https://api.themoviedb.org/3",
+    imageUrl: process.env.TMDB_IMAGE_URL || "https://image.tmdb.org/t/p",
+    // Titles, overviews and genre names in this language; "where to watch" for this country
+    language: process.env.TMDB_LANGUAGE || "en-US",
+    region: process.env.TMDB_REGION || "RW",
+  },
+  // AniList's public GraphQL API needs no key
+  anilistUrl: process.env.ANILIST_URL || "https://graphql.anilist.co",
+  // How long an answer from TMDB or AniList is reused, in minutes
+  cacheMinutes: Number(process.env.CACHE_MINUTES || 30),
+  db: {
+    host: required("DB_HOST"),
+    port: Number(process.env.DB_PORT || 3306),
+    user: required("DB_USER"),
+    password: process.env.DB_PASSWORD ?? "",
+    name: required("DB_NAME"),
+  },
+};
+
+export const isProd = env.nodeEnv === "production";

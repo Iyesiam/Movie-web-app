@@ -1,0 +1,200 @@
+import { env } from "../config/env.js";
+import { HttpError } from "../utils/http.js";
+import { cached } from "./cache.js";
+
+// Movies and series from TMDB (themoviedb.org), shaped into the app's own
+// "title" objects so the website never sees TMDB's raw format.
+
+export const TMDB_MISSING =
+  "Movies and series need a TMDB key. Add TMDB_TOKEN to backend/.env (see .env.example) and restart the server.";
+
+export function tmdbConfigured() {
+  return Boolean(env.tmdb.token);
+}
+
+/** GET from TMDB, cached. Accepts the long read-access token or the older 32-character key. */
+export function tmdb(path, params = {}) {
+  if (!tmdbConfigured()) return Promise.reject(new HttpError(503, TMDB_MISSING));
+  const url = new URL(env.tmdb.apiUrl + path);
+  url.searchParams.set("language", env.tmdb.language);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
+  }
+  const legacyKey = /^[0-9a-f]{32}$/i.test(env.tmdb.token);
+  if (legacyKey) url.searchParams.set("api_key", env.tmdb.token);
+
+  return cached(`tmdb:${url.pathname}?${url.searchParams}`, async () => {
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: { Accept: "application/json", ...(legacyKey ? {} : { Authorization: `Bearer ${env.tmdb.token}` }) },
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new HttpError(502, "TMDB could not be reached. Check the internet connection and try again.");
+    }
+    if (res.status === 401) throw new HttpError(503, "TMDB refused the key in TMDB_TOKEN. Check it on themoviedb.org (Settings → API).");
+    if (res.status === 404) throw new HttpError(404, "That title was not found");
+    if (!res.ok) throw new HttpError(502, `TMDB answered with an error (${res.status}). Try again in a moment.`);
+    return res.json();
+  });
+}
+
+export function image(path, size = "w500") {
+  return path ? `${env.tmdb.imageUrl}/${size}${path}` : null;
+}
+
+const yearOf = (date) => (date ? Number(String(date).slice(0, 4)) || null : null);
+const round1 = (n) => (typeof n === "number" && n > 0 ? Math.round(n * 10) / 10 : null);
+
+/** Genre id → name, for movies and for series (TMDB lists them apart). */
+export async function genreNames() {
+  const [movie, tv] = await Promise.all([tmdb("/genre/movie/list"), tmdb("/genre/tv/list")]);
+  return {
+    movie: new Map(movie.genres.map((g) => [g.id, g.name])),
+    tv: new Map(tv.genres.map((g) => [g.id, g.name])),
+  };
+}
+
+/** One movie or series as the lists show it. `kind` is needed where TMDB leaves media_type out. */
+export function toTitle(raw, kind = raw.media_type, genres = null) {
+  const isMovie = kind === "movie";
+  return {
+    kind: isMovie ? "movie" : "tv",
+    id: raw.id,
+    title: (isMovie ? raw.title : raw.name) || raw.original_title || raw.original_name || "Untitled",
+    overview: raw.overview || "",
+    poster: image(raw.poster_path, "w500"),
+    backdrop: image(raw.backdrop_path, "w1280"),
+    year: yearOf(isMovie ? raw.release_date : raw.first_air_date),
+    rating: round1(raw.vote_average),
+    genres: genres ? (raw.genre_ids ?? []).map((id) => genres[isMovie ? "movie" : "tv"].get(id)).filter(Boolean) : [],
+  };
+}
+
+export async function list(path, kind, params = {}) {
+  const [data, genres] = await Promise.all([tmdb(path, params), genreNames()]);
+  return {
+    items: data.results.filter((r) => (kind ?? r.media_type) !== "person").map((r) => toTitle(r, kind ?? r.media_type, genres)),
+    page: data.page,
+    // TMDB serves no page past 500
+    pages: Math.min(data.total_pages ?? 1, 500),
+  };
+}
+
+const SORTS = {
+  movie: {
+    popular: { sort_by: "popularity.desc" },
+    rating: { sort_by: "vote_average.desc", "vote_count.gte": 300 },
+    newest: { sort_by: "primary_release_date.desc", "vote_count.gte": 20 },
+  },
+  tv: {
+    popular: { sort_by: "popularity.desc" },
+    rating: { sort_by: "vote_average.desc", "vote_count.gte": 200 },
+    newest: { sort_by: "first_air_date.desc", "vote_count.gte": 20 },
+  },
+};
+
+/** A page of movies or series, filtered by genre and year and sorted. */
+export async function discover(kind, { genre, year, sort = "popular", page = 1 }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const params = {
+    ...SORTS[kind][sort],
+    with_genres: genre,
+    page,
+    include_adult: false,
+    ...(kind === "movie"
+      ? { primary_release_year: year, "primary_release_date.lte": today }
+      : { first_air_date_year: year, "first_air_date.lte": today }),
+  };
+  return list(`/discover/${kind}`, kind, params);
+}
+
+export async function genreList(kind) {
+  const data = await tmdb(`/genre/${kind}/list`);
+  return data.genres.map((g) => ({ id: g.id, name: g.name }));
+}
+
+function trailerOf(videos) {
+  const youtube = (videos?.results ?? []).filter((v) => v.site === "YouTube");
+  const pick =
+    youtube.find((v) => v.type === "Trailer" && v.official) ?? youtube.find((v) => v.type === "Trailer") ?? youtube.find((v) => v.type === "Teaser");
+  return pick ? { key: pick.key, name: pick.name } : null;
+}
+
+function castOf(credits) {
+  return (credits?.cast ?? []).slice(0, 12).map((c) => ({ name: c.name, role: c.character || "", photo: image(c.profile_path, "w185") }));
+}
+
+function providersOf(raw) {
+  const here = raw?.results?.[env.tmdb.region];
+  if (!here) return null;
+  const names = (rows) => (rows ?? []).map((p) => ({ name: p.provider_name, logo: image(p.logo_path, "w92") }));
+  return { region: env.tmdb.region, link: here.link ?? null, stream: names(here.flatrate), rent: names(here.rent), buy: names(here.buy) };
+}
+
+async function recommendations(raw, kind) {
+  const genres = await genreNames();
+  return (raw?.results ?? []).slice(0, 12).map((r) => toTitle(r, kind, genres));
+}
+
+export async function movie(id) {
+  const raw = await tmdb(`/movie/${id}`, { append_to_response: "credits,videos,recommendations,watch/providers" });
+  return {
+    ...toTitle(raw, "movie"),
+    genres: raw.genres.map((g) => g.name),
+    tagline: raw.tagline || "",
+    releaseDate: raw.release_date || null,
+    runtime: raw.runtime || null,
+    voteCount: raw.vote_count ?? 0,
+    directors: (raw.credits?.crew ?? []).filter((c) => c.job === "Director").map((c) => c.name),
+    cast: castOf(raw.credits),
+    trailer: trailerOf(raw.videos),
+    providers: providersOf(raw["watch/providers"]),
+    similar: await recommendations(raw.recommendations, "movie"),
+  };
+}
+
+export async function series(id) {
+  const raw = await tmdb(`/tv/${id}`, { append_to_response: "credits,videos,recommendations,watch/providers" });
+  // Specials (season 0) go last: people mean season 1 when they start a show
+  const seasons = raw.seasons
+    .filter((s) => s.episode_count > 0)
+    .map((s) => ({ number: s.season_number, name: s.name, episodeCount: s.episode_count, airDate: s.air_date || null, poster: image(s.poster_path, "w342") }))
+    .sort((a, b) => (a.number === 0) - (b.number === 0) || a.number - b.number);
+  return {
+    ...toTitle(raw, "tv"),
+    genres: raw.genres.map((g) => g.name),
+    tagline: raw.tagline || "",
+    firstAirDate: raw.first_air_date || null,
+    status: raw.status || null,
+    episodeRuntime: raw.episode_run_time?.[0] ?? null,
+    voteCount: raw.vote_count ?? 0,
+    creators: (raw.created_by ?? []).map((c) => c.name),
+    seasonCount: raw.number_of_seasons ?? seasons.length,
+    episodeCount: raw.number_of_episodes ?? null,
+    seasons,
+    cast: castOf(raw.credits),
+    trailer: trailerOf(raw.videos),
+    providers: providersOf(raw["watch/providers"]),
+    similar: await recommendations(raw.recommendations, "tv"),
+  };
+}
+
+export async function season(id, number) {
+  const raw = await tmdb(`/tv/${id}/season/${number}`);
+  return {
+    number: raw.season_number,
+    name: raw.name,
+    overview: raw.overview || "",
+    episodes: (raw.episodes ?? []).map((e) => ({
+      number: e.episode_number,
+      name: e.name || `Episode ${e.episode_number}`,
+      overview: e.overview || "",
+      still: image(e.still_path, "w300"),
+      airDate: e.air_date || null,
+      runtime: e.runtime || null,
+      rating: round1(e.vote_average),
+    })),
+  };
+}

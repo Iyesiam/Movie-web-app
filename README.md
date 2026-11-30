@@ -1,0 +1,91 @@
+# MovieNest
+
+A personal movie room, for one person on one computer: movies and series from
+TMDB, anime from AniList, played through the vidy.st player. Keeps your list,
+remembers where you are in each series, and shows what you watch on a dashboard.
+
+Not meant to be published: it runs on `localhost` only, the first account made
+is the only one, and pages tell search engines to stay away.
+
+- **Home**: big rotating slides of what's trending, Continue watching, and rows
+  of trending, popular and top rated movies, series and anime.
+- **Movies, Series, Anime**: sort (popular, top rated, newest), filter by genre
+  and year, and "Show more". Filters live in the address, so Back keeps them.
+- **Search**: one box for all three.
+- **A title's page**: picture, summary, rating, trailer, cast, details, where to
+  watch it in your country (TMDB), similar titles. Series get a season picker
+  and episode list; long anime (One Piece) get numbered episodes in blocks of 100.
+- **Player** (`/watch/...`): the vidy.st player in the accent colour, with the
+  next and previous episode, across seasons. Opening an episode moves Continue
+  watching to it and counts it on the dashboard (a reload within 30 minutes is
+  not counted twice).
+- **My list**, **Dashboard** (plays, titles, last 7 days, plays by month as a
+  chart or a table, top genres) and **Settings** (light / dark / like my Mac,
+  accent colour, whether TMDB is connected).
+
+The player's addresses:
+
+| What | Address |
+| --- | --- |
+| Movie | `https://www.vidy.st/movie/{tmdbId}?color=DC2626` |
+| Series episode | `https://www.vidy.st/tv/{tmdbId}/{season}/{episode}?color=…&nextEpisode=true&episodeSelector=true` |
+| Anime episode | `https://www.vidy.st/anime/{anilistId}/{episode}?color=…&nextEpisode=true&episodeSelector=true` |
+
+shown in an iframe with `allow="encrypted-media; autoplay *; fullscreen *"`.
+The player refuses to run inside a sandbox, so its ads can open tabs: close them,
+and never install anything it offers.
+
+## Running it
+
+Needs Node 22 and MySQL 8 or later.
+
+```bash
+# backend (API on http://localhost:5080)
+cd backend
+cp .env.example .env      # then fill in the database settings and TMDB_TOKEN
+npm install
+npm run dev               # creates the database and its tables on the first start
+
+# frontend (the site on http://localhost:3020)
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open http://localhost:3020: the first time it asks you to make your account.
+
+**TMDB key**: on themoviedb.org, Settings → API, create a key for personal,
+non-commercial use, and put the **API Read Access Token** after `TMDB_TOKEN=` in
+`backend/.env`; restart the backend. Until then anime works and movies and
+series show what to do.
+
+## Settings
+
+Every setting is in `backend/.env.example` and `frontend/.env.example`, with what
+it does. Secrets (the database password, the TMDB token) live only in the `.env`
+files, which git ignores.
+
+## How it is built
+
+- `backend/`: Node + Express + MySQL. `src/services/tmdb.js` and `anilist.js`
+  turn both sources into the same "title" shape and keep answers for
+  `CACHE_MINUTES`; the TMDB token never reaches the browser. Database changes
+  are numbered files in `migrations/`, applied once each when the server starts;
+  never edit one that has run, add the next number.
+- `frontend/`: Next.js 15 + TypeScript + Tailwind v4, DM Sans. The browser only
+  talks to `/api`, which Next forwards to the backend, so the session cookie
+  stays first-party. Colours are theme tokens in `src/app/globals.css`.
+- The 2023 static version is kept in `legacy/`.
+
+## Checks
+
+```bash
+cd backend && npm test        # 17 integration tests on a separate movienest_test database,
+                              # against a fake TMDB and AniList (no internet or key needed)
+cd frontend && npm run typecheck && npm run lint && npm run build
+```
+
+Film and series data from [TMDB](https://www.themoviedb.org); this product uses
+the TMDB API but is not endorsed or certified by TMDB. Anime data from
+[AniList](https://anilist.co).

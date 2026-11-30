@@ -1,0 +1,92 @@
+// The shapes the API answers with (backend/src/services/tmdb.js and anilist.js)
+
+export type Kind = "movie" | "tv" | "anime";
+
+export type Title = {
+  kind: Kind;
+  id: number;
+  title: string;
+  overview: string;
+  poster: string | null;
+  backdrop: string | null;
+  year: number | null;
+  rating: number | null;
+  genres: string[];
+  /** anime only: episodes out so far */
+  episodes?: number | null;
+  format?: string | null;
+  color?: string | null;
+};
+
+export type Person = { name: string; role: string; photo: string | null };
+export type Trailer = { key: string; name: string } | null;
+export type Provider = { name: string; logo: string | null };
+export type Providers = { region: string; link: string | null; stream: Provider[]; rent: Provider[]; buy: Provider[] } | null;
+
+export type MovieDetails = Title & {
+  tagline: string;
+  releaseDate: string | null;
+  runtime: number | null;
+  voteCount: number;
+  directors: string[];
+  cast: Person[];
+  trailer: Trailer;
+  providers: Providers;
+  similar: Title[];
+};
+
+export type SeasonSummary = { number: number; name: string; episodeCount: number; airDate: string | null; poster: string | null };
+
+export type SeriesDetails = Title & {
+  tagline: string;
+  firstAirDate: string | null;
+  status: string | null;
+  episodeRuntime: number | null;
+  voteCount: number;
+  creators: string[];
+  seasonCount: number;
+  episodeCount: number | null;
+  seasons: SeasonSummary[];
+  cast: Person[];
+  trailer: Trailer;
+  providers: Providers;
+  similar: Title[];
+};
+
+export type Episode = { number: number; name: string; overview?: string; still: string | null; airDate?: string | null; runtime?: number | null; rating?: number | null };
+export type Season = { number: number; name: string; overview: string; episodes: Episode[] };
+
+export type AnimeDetails = Title & {
+  totalEpisodes: number | null;
+  status: string;
+  duration: number | null;
+  season: string | null;
+  nextEpisode: { number: number; airsAt: string } | null;
+  studios: string[];
+  trailer: Trailer;
+  episodeList: Episode[];
+  cast: Person[];
+  similar: Title[];
+};
+
+export type Row = { key: string; title: string; href: string | null; items: Title[] };
+export type Home = { tmdbConfigured: boolean; hero: Title[]; rows: Row[] };
+export type Genre = { id: number | string; name: string };
+export type BrowsePage = { items: Title[]; page: number; pages: number; genres: Genre[] };
+export type SearchResult = { query: string; tmdbConfigured: boolean; movies: Title[]; series: Title[]; anime: Title[] };
+
+export type SavedTitle = Pick<Title, "kind" | "id" | "title" | "poster" | "backdrop"> & { year?: number | null; rating?: number | null; addedAt?: string };
+export type Progress = SavedTitle & { season: number | null; episode: number | null; episodeCount: number | null; lastWatchedAt: string };
+export type TitleState = { inList: boolean; progress: Omit<Progress, keyof SavedTitle> | null };
+
+export type Stats = {
+  plays: number;
+  titles: number;
+  lastWeek: number;
+  listed: number;
+  byKind: { kind: Kind; plays: number; titles: number }[];
+  months: { month: string; movie: number; tv: number; anime: number }[];
+  genres: { name: string; plays: number }[];
+};
+
+export type User = { id: number; email: string; fullName: string };

@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+/*
+ * The MovieNest theme. Every colour, radius and shadow in the app comes from here.
+ * Pages use the token names (bg-surface, text-muted, bg-brand), never raw colours.
+ *
+ * Two things change at runtime, as attributes on <html>:
+ *   data-theme="light" | "dark"   swaps surfaces, text and status tokens
+ *   data-accent="crimson" | …     the accent colour (Settings; red by default, like the player)
+ *
+ * Green / amber / red status tokens are for status only, never decoration.
+ */
+@theme {
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Surfaces */
+  --color-canvas: #f3f1f0;
+  --color-surface: #ffffff;
+  --color-subtle: #f2efed;
+  --color-line: #e5e0dc;
+  --color-scrim: rgb(20 16 18 / 0.5);
+  --color-night: #0d0b0e; /* always dark: behind the player and pictures */
+
+  /* Text */
+  --color-ink: #18141a;
+  --color-on-ink: #ffffff;
+  --color-ink-2: #3c363f;
+  --color-muted: #6d6670;
+  --color-faint: #a59ea7;
+
+  /* Accent: only --color-brand changes per accent; the rest are mixed from it */
+  --color-brand: #dc2626;
+  --color-on-brand: #ffffff;
+  --color-brand-hover: color-mix(in oklab, var(--color-brand) 86%, black);
+  --color-brand-strong: color-mix(in oklab, var(--color-brand) 72%, black);
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 11%, var(--color-surface));
+
+  /* Status */
+  --color-success: #15803d;
+  --color-warning: #a45f00;
+  --color-danger: #c8281b;
+  --color-success-soft: color-mix(in oklab, var(--color-success) 11%, var(--color-surface));
+  --color-warning-soft: color-mix(in oklab, var(--color-warning) 12%, var(--color-surface));
+  --color-danger-soft: color-mix(in oklab, var(--color-danger) 9%, var(--color-surface));
+
+  /* Chart series (movies, series, anime): validated for colour-blind separation on these surfaces */
+  --color-series-movie: #257de0;
+  --color-series-tv: #f47230;
+  --color-series-anime: #00b894;
+
+  /* Shape */
+  --radius-card: 1.5rem;
+  --radius-panel: 1.125rem;
+  --shadow-card: 0 1px 2px rgb(20 16 18 / 0.05), 0 10px 28px -14px rgb(20 16 18 / 0.14);
+  --shadow-pop: 0 18px 50px rgb(20 16 18 / 0.22);
+
+  --animate-pop: pop 0.16s ease-out;
+  --animate-fade: fade 0.2s ease-out;
+  --animate-rise: rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  /* ── Dark mode (the default: films look best on a dark wall) ── */
+  :root[data-theme="dark"],
+  .mn-on-picture {
+    color-scheme: dark;
+
+    --color-canvas: #0e0c10;
+    --color-surface: #19161c;
+    --color-subtle: #241f28;
+    --color-line: #332d38;
+    --color-scrim: rgb(0 0 0 / 0.65);
+
+    --color-ink: #f6f3f7;
+    --color-on-ink: #18141a;
+    --color-ink-2: #d9d3dc;
+    --color-muted: #a39ca8;
+    --color-faint: #726a77;
+
+    --color-brand-hover: color-mix(in oklab, var(--color-brand) 86%, white);
+    --color-brand-strong: color-mix(in oklab, var(--color-brand) 60%, white);
+    --color-brand-soft: color-mix(in oklab, var(--color-brand) 20%, var(--color-surface));
+
+    --color-success: #4cc38a;
+    --color-warning: #e9a23b;
+    --color-danger: #ff6b5e;
+    --color-success-soft: color-mix(in oklab, var(--color-success) 15%, var(--color-surface));
+    --color-warning-soft: color-mix(in oklab, var(--color-warning) 15%, var(--color-surface));
+    --color-danger-soft: color-mix(in oklab, var(--color-danger) 15%, var(--color-surface));
+
+    --color-series-movie: #338ced;
+    --color-series-tv: #e76624;
+    --color-series-anime: #00a888;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -14px rgb(0 0 0 / 0.6);
+    --shadow-pop: 0 18px 50px rgb(0 0 0 / 0.6);
+  }
+
+  /* ── Accents ── (not limited to :root, so a swatch can show one that is not active) */
+  [data-accent="crimson"] { --color-brand: #dc2626; }
+  [data-accent="ocean"] { --color-brand: #2563eb; }
+  [data-accent="violet"] { --color-brand: #7c4ddb; }
+  [data-accent="jade"] { --color-brand: #0f8a6a; }
+  [data-accent="rose"] { --color-brand: #db2777; }
+  [data-accent="ochre"] { --color-brand: #d99a12; --color-on-brand: #18141a; }
+
+  html {
+    background: var(--color-canvas);
+    color-scheme: light;
+  }
+
+  body {
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *:not(.mn-keep-motion, .mn-keep-motion *),
+    *:not(.mn-keep-motion, .mn-keep-motion *)::before,
+    *:not(.mn-keep-motion, .mn-keep-motion *)::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Loading placeholders: one shimmer everywhere */
+  .mn-skeleton {
+    background: linear-gradient(100deg, var(--color-subtle) 30%, color-mix(in oklab, var(--color-subtle) 55%, var(--color-surface)) 50%, var(--color-subtle) 70%);
+    background-size: 300% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+  }
+
+  /* Cards arriving one after another */
+  .mn-stagger > * { animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .mn-stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .mn-stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .mn-stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .mn-stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .mn-stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .mn-stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+  /* Rows that scroll sideways without a visible scrollbar */
+  .mn-row {
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  .mn-row::-webkit-scrollbar { display: none; }
+  .mn-row > * { scroll-snap-align: start; }
+}

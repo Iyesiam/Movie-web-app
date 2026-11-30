@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.next/
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+# Database CA certificates (downloaded from the host)
+*.pem

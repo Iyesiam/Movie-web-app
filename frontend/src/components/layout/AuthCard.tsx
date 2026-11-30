@@ -1,0 +1,39 @@
+import { LogoMark } from "./Logo";
+
+/** The sign-in and setup pages: one card in the middle of a dark, poster-lit room. */
+export function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return (
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden p-4">
+      <div aria-hidden className="absolute inset-0 -z-10 bg-canvas" />
+      <div aria-hidden className="absolute -top-40 -left-40 -z-10 size-[520px] rounded-full bg-brand/25 blur-[120px]" />
+      <div aria-hidden className="absolute -right-40 -bottom-40 -z-10 size-[520px] rounded-full bg-brand/15 blur-[120px]" />
+      <div className="w-full max-w-md animate-rise rounded-[32px] bg-surface p-8 shadow-pop sm:p-10">
+        <LogoMark size="lg" />
+        <h1 className="mt-6 text-3xl font-semibold tracking-tight text-ink">{title}</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted">{subtitle}</p>
+        <div className="mt-8">{children}</div>
+      </div>
+    </main>
+  );
+}
+
+export function Field({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-ink-2">{label}</span>
+      <input
+        {...input}
+        className="h-12 w-full rounded-2xl border border-line bg-subtle px-4 text-[15px] text-ink outline-none placeholder:text-faint focus:border-brand focus:bg-surface"
+      />
+    </label>
+  );
+}
+
+export function FormError({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+      {message}
+    </p>
+  );
+}
