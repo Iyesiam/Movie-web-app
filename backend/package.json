@@ -9,7 +9,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "migrate": "node scripts/migrate.js",
-    "test": "DB_NAME=movienest_test AUTH_RATE_LIMIT=1000 node --test --test-concurrency=1 --test-timeout=30000 test/*.test.js"
+    "test": "DB_NAME=movienest_test AUTH_RATE_LIMIT=1000 node --test --test-concurrency=1 --test-timeout=30000 test/*.test.js",
+    "reset-password": "node scripts/reset-password.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

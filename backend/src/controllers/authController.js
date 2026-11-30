@@ -1,8 +1,8 @@
 import bcrypt from "bcryptjs";
 import { env, isProd } from "../config/env.js";
-import { createMember, createOwner, findUserByEmail, guestAccountId, hasOwner } from "../db/users.js";
+import { createMember, createOwner, findUserByEmail, guestAccountId, hasOwner, setPassword } from "../db/users.js";
 import { getSetting, guestAccessOn } from "../db/settings.js";
-import { createSession, revokeSession, sessionHours } from "../db/sessions.js";
+import { createSession, revokeSession, revokeUserSessions, sessionHours } from "../db/sessions.js";
 import { AUTH_COOKIE } from "../middleware/authMiddleware.js";
 import { isLoopback } from "../services/network.js";
 import { HttpError } from "../utils/http.js";
@@ -74,6 +74,32 @@ export async function join(req, res) {
   if (!(await bcrypt.compare(code, hash))) throw new HttpError(403, `That isn't the ${(await getSetting("join_code_hint")) ?? "household code"}.`);
   const id = await createMember({ email, fullName, passwordHash: await bcrypt.hash(password, 12) });
   res.status(201).json({ user: await signIn(req, res, { id, email, fullName, role: "member" }, { remember: true }) });
+}
+
+/**
+ * "Forgot password?": with no email to send a link to, people prove they live
+ * here with the household code (the home Wi-Fi password), choose a new
+ * password, and are signed in. Every other session of theirs ends. The owner can
+ * only do this on the computer itself; a forgotten owner password with the code
+ * switched off is reset with `npm run reset-password`.
+ */
+export async function resetPassword(req, res) {
+  const hash = await getSetting("join_code_hash");
+  if (!hash) throw new HttpError(403, "Resetting your own password is off. Ask the owner to set a new one for you in Settings.");
+  const email = v.email(req.body?.email);
+  const code = typeof req.body?.code === "string" ? req.body.code : "";
+  const password = v.text(req.body?.password, "New password", { min: 10, max: 200 });
+  if (req.body?.confirm !== password) throw new HttpError(400, "The two passwords don't match");
+
+  const user = await findUserByEmail(email);
+  const codeOk = await bcrypt.compare(code, hash);
+  // one answer for an unknown email and a wrong code, so nobody can probe who has an account
+  if (!user || !codeOk) throw new HttpError(403, `That email and ${(await getSetting("join_code_hint")) ?? "household code"} don't match.`);
+  if (user.role === "owner" && !isLoopback(req.ip)) throw new HttpError(403, "The owner's password can only be reset on the computer MovieNest runs on.");
+
+  await setPassword(user.id, await bcrypt.hash(password, 12));
+  await revokeUserSessions(user.id);
+  res.json({ user: await signIn(req, res, user, { remember: true }) });
 }
 
 /** A visitor comes in without an account, when the owner has switched guest access on. */

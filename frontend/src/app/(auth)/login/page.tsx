@@ -8,7 +8,7 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import type { AuthStatus } from "@/lib/types";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
 import { NotHome } from "@/components/layout/NotHome";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 
 function LoginForm({ status }: { status: AuthStatus | null }) {
@@ -49,30 +49,43 @@ function LoginForm({ status }: { status: AuthStatus | null }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <Field label="Password" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        <Toggle checked={form.remember} onChange={(remember) => setForm({ ...form, remember })} label="Keep me signed in" description="For 30 days on this device" />
+        <div>
+          <Field label="Password" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <div className="mt-1.5 flex justify-end">
+            <Link href="/reset-password" className="text-xs font-medium text-muted hover:text-brand">
+              Forgot password?
+            </Link>
+          </div>
+        </div>
+        <Toggle checked={form.remember} onChange={(remember) => setForm({ ...form, remember })} label="Keep me signed in" description="30 days on this device" />
         <FormError message={error} />
         <Button type="submit" icon={LogIn} size="lg" busy={busy === "login"} disabled={busy === "guest"} className="w-full">
           Sign in
         </Button>
       </form>
-      {status?.selfSignup && (
-        <Link href="/join" className="flex items-center justify-center gap-2 rounded-full py-2 text-sm font-medium text-muted hover:text-ink">
-          <span className="flex size-6 items-center justify-center rounded-full bg-subtle">
-            <UserPlus className="size-3.5" aria-hidden />
-          </span>
-          New here? Create your account
-        </Link>
-      )}
-      {status?.guestAccess && (
-        <div className="border-t border-line pt-6">
-          <p className="mb-3 text-center text-sm text-muted">Just visiting? Watch without an account. Nothing is saved.</p>
-          <Button icon={UserRound} variant="secondary" size="lg" busy={busy === "guest"} disabled={busy === "login"} onClick={asGuest} className="w-full">
-            Continue as guest
-          </Button>
+      {(status?.selfSignup || status?.guestAccess) && (
+        <div>
+          <div className="flex items-center gap-3 text-xs font-medium text-faint" aria-hidden>
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <div className={`mt-4 grid gap-2 ${status.selfSignup && status.guestAccess ? "grid-cols-2" : "grid-cols-1"}`}>
+            {status.selfSignup && (
+              <ButtonLink href="/join" icon={UserPlus} variant="secondary" className="w-full">
+                Create account
+              </ButtonLink>
+            )}
+            {status.guestAccess && (
+              <Button icon={UserRound} variant="secondary" busy={busy === "guest"} disabled={busy === "login"} onClick={asGuest} className="w-full">
+                Watch as guest
+              </Button>
+            )}
+          </div>
+          {status.guestAccess && <p className="mt-2 text-center text-xs text-muted">Guests can watch; nothing is saved.</p>}
         </div>
       )}
     </div>

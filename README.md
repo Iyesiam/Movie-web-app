@@ -21,6 +21,12 @@ the home Wi-Fi only. Pages tell search engines to stay away.
   reading it) or a code the owner types. Only a hash of the code is kept. They
   become members like the ones the owner adds. Update it when the Wi-Fi password
   changes; switch it off any time.
+- **Forgot password?** (on the sign-in page): with the household code on, people
+  give their email and the code, type a new password twice, see it confirmed,
+  and are signed in; their other devices are signed out. The owner can do this
+  only on the computer itself. Locked out with the code off: on that computer,
+  `cd backend && npm run reset-password` sets anyone's password. The owner can
+  also give a member a new password in Settings.
 - **Visitors**: with "Let visitors watch as guests" on, the sign-in page shows
   **Continue as guest**. Guests browse and watch; nothing is saved, and they
   have no list or dashboard. Their visit lasts 12 hours; switching guest access
@@ -32,7 +38,7 @@ the home Wi-Fi only. Pages tell search engines to stay away.
   computer always can. `frontend/server.mjs` records each device's real address
   for these checks (a device can't claim to be this computer).
 
-- **Home**: big rotating slides of what's trending, Continue watching, and rows
+- **Home**: big slides of what's trending, changing every 3 seconds, Continue watching, and rows
   of trending, popular and top rated movies, series and anime.
 - **Movies, Series, Anime**: sort (popular, top rated, newest), filter by genre
   and year, and "Show more". Filters live in the address, so Back keeps them.

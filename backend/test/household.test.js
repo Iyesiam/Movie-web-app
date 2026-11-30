@@ -130,3 +130,39 @@ test("people make their own account with the household code, and only with it", 
   await s.call("DELETE", "/household/join-code", { cookie: owner });
   assert.equal((await s.call("POST", "/auth/join", { from: PHONE, body: { ...person, email: "later@movienest.test", code: "home-wifi-pass" } })).status, 403);
 });
+
+test("forgot password: the household code, two matching passwords, then signed in; other devices signed out", async () => {
+  const mate = { fullName: "Reset Mate", email: "reset@movienest.test", password: PASSWORD };
+  const off = await s.call("POST", "/auth/reset-password", { from: PHONE, body: { email: mate.email, code: "x", password: "brand-new-pass", confirm: "brand-new-pass" } });
+  assert.equal(off.status, 403);
+  assert.match(off.body.message, /Ask the owner/);
+
+  await s.call("PUT", "/household/join-code", { cookie: owner, body: { code: "home-wifi-pass" } });
+  await s.call("POST", "/household/members", { cookie: owner, body: mate });
+  const oldSession = (await s.call("POST", "/auth/login", { from: PHONE, body: { email: mate.email, password: PASSWORD } })).cookie;
+
+  const body = { email: mate.email, code: "home-wifi-pass", password: "brand-new-pass", confirm: "brand-new-pass" };
+  assert.equal((await s.call("POST", "/auth/reset-password", { from: PHONE, body: { ...body, confirm: "something-else" } })).status, 400);
+  assert.equal((await s.call("POST", "/auth/reset-password", { from: PHONE, body: { ...body, password: "short", confirm: "short" } })).status, 400);
+  const wrongCode = await s.call("POST", "/auth/reset-password", { from: PHONE, body: { ...body, code: "nope-nope" } });
+  const unknown = await s.call("POST", "/auth/reset-password", { from: PHONE, body: { ...body, email: "nobody@movienest.test" } });
+  assert.equal(wrongCode.status, 403);
+  assert.equal(unknown.body.message, wrongCode.body.message, "an unknown email and a wrong code answer the same");
+
+  const done = await s.call("POST", "/auth/reset-password", { from: PHONE, body });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.user.email, mate.email);
+  assert.equal((await s.call("GET", "/auth/me", { cookie: done.cookie, from: PHONE })).status, 200, "signed in straight away");
+  assert.equal((await s.call("GET", "/auth/me", { cookie: oldSession, from: PHONE })).status, 401, "other devices are signed out");
+  assert.equal((await s.call("POST", "/auth/login", { from: PHONE, body: { email: mate.email, password: PASSWORD } })).status, 401, "the old password no longer works");
+  assert.equal((await s.call("POST", "/auth/login", { from: PHONE, body: { email: mate.email, password: "brand-new-pass" } })).status, 200);
+
+  // the owner: only on the computer itself
+  const ownerBody = { email: "owner@movienest.test", code: "home-wifi-pass", password: "owner-new-pass", confirm: "owner-new-pass" };
+  const fromPhone = await s.call("POST", "/auth/reset-password", { from: PHONE, body: ownerBody });
+  assert.equal(fromPhone.status, 403);
+  assert.match(fromPhone.body.message, /computer MovieNest runs on/);
+  assert.equal((await s.call("POST", "/auth/reset-password", { body: ownerBody })).status, 200);
+  owner = (await s.call("POST", "/auth/login", { body: { email: "owner@movienest.test", password: "owner-new-pass" } })).cookie;
+  await s.call("DELETE", "/household/join-code", { cookie: owner });
+});

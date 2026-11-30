@@ -15,16 +15,22 @@ export function playHref(t: { kind: Title["kind"]; id: number }) {
   return t.kind === "movie" ? `/watch/movie/${t.id}` : t.kind === "tv" ? `/watch/tv/${t.id}/1/1` : `/watch/anime/${t.id}/1`;
 }
 
-/** The home page's big slides: a trending title's picture, its words, Play and More info. Turns every 8 seconds. */
+/**
+ * The home page's big slides: a trending title's picture, its words, Play and
+ * More info. Turns every 3 seconds for everyone, "Reduce motion" included (a
+ * soft fade, like the gallery's home slides); waits while the tab is hidden.
+ */
 export function Hero({ slides }: { slides: Title[] }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
 
+  // restarts after a dot is clicked, so the chosen slide gets its full 3 seconds
   useEffect(() => {
-    if (paused || slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % slides.length), 8000);
+    if (slides.length < 2) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setIndex((i) => (i + 1) % slides.length);
+    }, 3000);
     return () => clearInterval(timer);
-  }, [paused, slides.length]);
+  }, [slides.length, index]);
 
   if (slides.length === 0) return null;
   const t = slides[index];
@@ -33,9 +39,7 @@ export function Hero({ slides }: { slides: Title[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Trending now"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      className="mn-on-picture relative h-[62vh] min-h-[440px] overflow-hidden rounded-card bg-night"
+      className="mn-on-picture mn-keep-motion relative h-[62vh] min-h-[440px] overflow-hidden rounded-card bg-night"
     >
       {slides.map((s, i) => (
         <Image
@@ -45,7 +49,7 @@ export function Hero({ slides }: { slides: Title[] }) {
           fill
           priority={i === 0}
           sizes="100vw"
-          className={cn("object-cover transition-opacity duration-1000", i === index ? "opacity-100" : "opacity-0")}
+          className={cn("object-cover transition-opacity duration-700", i === index ? "opacity-100" : "opacity-0")}
         />
       ))}
       <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-transparent" />

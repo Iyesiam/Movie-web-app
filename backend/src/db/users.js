@@ -64,6 +64,11 @@ export async function deleteMember(id) {
   return result.affectedRows > 0;
 }
 
+/** A new password for the owner or a member (never the guest account). */
+export async function setPassword(id, passwordHash) {
+  await pool.execute("UPDATE users SET password_hash = ? WHERE id = ? AND role <> 'guest'", [passwordHash, id]);
+}
+
 export async function setMemberPassword(id, passwordHash) {
   const [result] = await pool.execute("UPDATE users SET password_hash = ? WHERE id = ? AND role = 'member'", [passwordHash, id]);
   return result.affectedRows > 0;

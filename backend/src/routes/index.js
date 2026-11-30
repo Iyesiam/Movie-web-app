@@ -28,6 +28,7 @@ export const authRoutes = Router()
   .post("/login", authLimit, h(auth.login))
   .post("/guest", authLimit, h(auth.guest))
   .post("/join", authLimit, h(auth.join))
+  .post("/reset-password", authLimit, h(auth.resetPassword))
   .post("/logout", authenticate, h(auth.logout))
   .get("/me", authenticate, h(auth.me));
 
