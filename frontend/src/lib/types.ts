@@ -89,4 +89,8 @@ export type Stats = {
   genres: { name: string; plays: number }[];
 };
 
-export type User = { id: number; email: string; fullName: string };
+export type Role = "owner" | "member" | "guest";
+export type User = { id: number; email: string | null; fullName: string; role: Role };
+export type Member = { id: number; fullName: string; email: string; createdAt: string; lastSignInAt: string | null };
+export type Household = { members: Member[]; guestAccess: boolean; address: string | null; homeNetwork: { configured: boolean; onHomeNow: boolean } };
+export type AuthStatus = { needsSetup: boolean; tmdbConfigured: boolean; guestAccess: boolean; onThisComputer: boolean };

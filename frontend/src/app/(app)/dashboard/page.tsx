@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { BarChart3, Bookmark, CalendarDays, Clapperboard, Film, Layers, Sparkles, Table2, Tags, Tv } from "lucide-react";
 import { useApi } from "@/lib/useApi";
+import { UserRoundX } from "lucide-react";
+import { useSession } from "@/components/layout/AuthProvider";
 import type { Kind, Stats } from "@/lib/types";
 import { KIND_PLURAL } from "@/lib/titles";
 import { cn } from "@/lib/cn";
@@ -149,7 +151,7 @@ function MonthsChart({ months }: { months: Stats["months"] }) {
   );
 }
 
-export default function DashboardPage() {
+function DashboardPageContent() {
   const stats = useApi<Stats>("/library/stats");
 
   useEffect(() => {
@@ -230,4 +232,18 @@ export default function DashboardPage() {
       )}
     </div>
   );
+}
+
+/** Guests keep nothing, so they have no list or numbers. */
+export default function DashboardPage() {
+  const { user } = useSession();
+  if (user.role === "guest")
+    return (
+      <EmptyState
+        icon={UserRoundX}
+        title="Guests don’t have a dashboard"
+        message="Nothing is saved while you're a guest. Ask for an account to keep a list and pick up where you left off."
+      />
+    );
+  return <DashboardPageContent />;
 }

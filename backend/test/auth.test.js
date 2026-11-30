@@ -7,7 +7,7 @@ before(async () => (s = await startSuite()));
 after(() => s.stop());
 
 test("a fresh install asks for setup, and only the first account can be made", async () => {
-  assert.deepEqual((await s.call("GET", "/auth/status")).body, { needsSetup: true, tmdbConfigured: true });
+  assert.deepEqual((await s.call("GET", "/auth/status")).body, { needsSetup: true, tmdbConfigured: true, guestAccess: false, onThisComputer: true });
 
   const weak = await s.call("POST", "/auth/setup", { body: { ...OWNER, password: "short" } });
   assert.equal(weak.status, 400);

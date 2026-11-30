@@ -18,6 +18,12 @@ export const env = {
   // Sessions end after this many hours, or SESSION_REMEMBER_DAYS with "Keep me signed in"
   sessionTtlHours: Number(process.env.SESSION_TTL_HOURS || 12),
   sessionRememberDays: Number(process.env.SESSION_REMEMBER_DAYS || 30),
+  // Other devices (phones, TVs, roommates' laptops) may only use the app while
+  // this computer is on the network of this router: its hardware (MAC) address,
+  // as `arp` shows it. Empty: only this computer can use the app.
+  homeRouterMac: (process.env.HOME_ROUTER_MAC || "").trim().toLowerCase(),
+  // Where the website listens, to tell the household which address to open
+  webPort: Number(process.env.WEB_PORT || 3020),
   // Sign-in attempts allowed per IP address every 15 minutes
   authRateLimit: Number(process.env.AUTH_RATE_LIMIT || 20),
   tmdb: {

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Laptop, Sparkles } from "lucide-react";
+import type { AuthStatus } from "@/lib/types";
+import { IconCircle } from "@/components/ui/IconCircle";
 import { api, errorMessage } from "@/lib/api";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
 import { Button } from "@/components/ui/Button";
@@ -13,12 +15,23 @@ export default function SetupPage() {
   const [form, setForm] = useState({ fullName: "", email: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elsewhere, setElsewhere] = useState(false);
 
   useEffect(() => {
-    api<{ needsSetup: boolean }>("/auth/status")
-      .then((s) => !s.needsSetup && router.replace("/login"))
+    api<AuthStatus>("/auth/status")
+      .then((s) => (!s.needsSetup ? router.replace("/login") : setElsewhere(!s.onThisComputer)))
       .catch(() => undefined);
   }, [router]);
+
+  if (elsewhere)
+    return (
+      <AuthCard title="Not set up yet" subtitle="MovieNest is set up once, on the computer it runs on.">
+        <div className="flex items-center gap-3 rounded-2xl bg-subtle p-4">
+          <IconCircle icon={Laptop} size="xl" tone="brand" />
+          <p className="text-sm text-ink-2">Open http://localhost:3020 on that computer to make the owner&rsquo;s account. Then come back here to sign in.</p>
+        </div>
+      </AuthCard>
+    );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

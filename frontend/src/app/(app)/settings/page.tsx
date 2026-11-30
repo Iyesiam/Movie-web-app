@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { useSession } from "@/components/layout/AuthProvider";
 import { Card, FactList } from "@/components/titles/DetailParts";
+import { Household } from "@/components/settings/Household";
 import { Chip } from "@/components/ui/Chip";
 import { Badge } from "@/components/ui/Chip";
 
@@ -29,7 +30,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="animate-rise">
         <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Settings</h1>
-        <p className="mt-1 text-[15px] text-muted">How MovieNest looks and plays, on this computer.</p>
+        <p className="mt-1 text-[15px] text-muted">How MovieNest looks on this device, and who can use it.</p>
       </header>
 
       <Card icon={Palette} title="Appearance">
@@ -59,6 +60,9 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      {user.role === "owner" && <Household />}
+
+      {user.role !== "guest" && (
       <Card icon={KeyRound} title="Sources">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -87,14 +91,19 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card icon={UserRound} title="Account">
-        <FactList
-          facts={[
-            { label: "Name", value: user.fullName },
-            { label: "Email", value: user.email },
-          ]}
-        />
-      </Card>
+      )}
+
+      {user.role !== "guest" && (
+        <Card icon={UserRound} title="Account">
+          <FactList
+            facts={[
+              { label: "Name", value: user.fullName },
+              { label: "Email", value: user.email },
+              { label: "Role", value: user.role === "owner" ? "Owner (runs the household)" : "Household member" },
+            ]}
+          />
+        </Card>
+      )}
     </div>
   );
 }

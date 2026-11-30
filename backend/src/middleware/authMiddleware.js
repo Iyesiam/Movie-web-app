@@ -15,9 +15,21 @@ export async function authenticate(req, res, next) {
     if (!token) return res.status(401).json({ message: "Unauthorized" });
     const session = await findActiveSession(token);
     if (!session) return res.status(401).json({ message: "Session expired or invalid" });
-    req.user = { id: session.id, email: session.email, fullName: session.fullName, sessionId: session.sessionId };
+    req.user = { id: session.id, email: session.email, fullName: session.fullName, role: session.role, sessionId: session.sessionId };
     next();
   } catch (err) {
     next(err);
   }
+}
+
+/** Only the owner (household accounts, guest access). Use after authenticate. */
+export function ownerOnly(req, res, next) {
+  if (req.user?.role !== "owner") return res.status(403).json({ message: "Only the owner can do this" });
+  next();
+}
+
+/** Not for guests: they keep nothing (no list, no history). Use after authenticate. */
+export function noGuests(req, res, next) {
+  if (req.user?.role === "guest") return res.status(403).json({ message: "Guests can't keep a list. Ask for an account to save titles." });
+  next();
 }

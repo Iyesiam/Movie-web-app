@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api, UNAUTHORIZED_EVENT } from "@/lib/api";
+import { ApiError, api, UNAUTHORIZED_EVENT } from "@/lib/api";
+import { NotHome } from "./NotHome";
 import type { User } from "@/lib/types";
 
 type Session = { user: User; tmdbConfigured: boolean; signOut: () => Promise<void> };
@@ -23,6 +24,7 @@ export function AuthProvider({ children, fallback }: { children: React.ReactNode
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<{ user: User; tmdbConfigured: boolean } | null>(null);
+  const [away, setAway] = useState(false);
 
   const leave = useCallback(async () => {
     const status = await api<{ needsSetup: boolean }>("/auth/status").catch(() => ({ needsSetup: false }));
@@ -32,7 +34,7 @@ export function AuthProvider({ children, fallback }: { children: React.ReactNode
   useEffect(() => {
     api<{ user: User; tmdbConfigured: boolean }>("/auth/me")
       .then(setSession)
-      .catch(() => leave());
+      .catch((err) => (err instanceof ApiError && err.status === 403 ? setAway(true) : leave()));
     // checked once when the app opens; later 401s arrive as UNAUTHORIZED_EVENT
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -51,6 +53,7 @@ export function AuthProvider({ children, fallback }: { children: React.ReactNode
     router.replace("/login");
   }, [router]);
 
+  if (away) return <NotHome />;
   if (!session) return <>{fallback}</>;
   return <SessionContext.Provider value={{ ...session, signOut }}>{children}</SessionContext.Provider>;
 }

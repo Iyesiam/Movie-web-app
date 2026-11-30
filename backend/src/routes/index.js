@@ -2,11 +2,12 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { env } from "../config/env.js";
 import { pingDb } from "../db/pool.js";
-import { authenticate } from "../middleware/authMiddleware.js";
+import { authenticate, noGuests, ownerOnly } from "../middleware/authMiddleware.js";
 import { asyncHandler as h } from "../utils/http.js";
 import * as auth from "../controllers/authController.js";
 import * as catalog from "../controllers/catalogController.js";
 import * as library from "../controllers/libraryController.js";
+import * as household from "../controllers/householdController.js";
 
 export const healthRoutes = Router().get(
   "/",
@@ -25,6 +26,7 @@ export const authRoutes = Router()
   .get("/status", h(auth.status))
   .post("/setup", authLimit, h(auth.setup))
   .post("/login", authLimit, h(auth.login))
+  .post("/guest", authLimit, h(auth.guest))
   .post("/logout", authenticate, h(auth.logout))
   .get("/me", authenticate, h(auth.me));
 
@@ -44,10 +46,19 @@ export const catalogRoutes = Router()
 export const libraryRoutes = Router()
   .use(authenticate)
   .get("/watchlist", h(library.watchlist))
-  .post("/watchlist", h(library.addToWatchlist))
-  .delete("/watchlist/:kind/:id", h(library.removeFromWatchlist))
+  .post("/watchlist", noGuests, h(library.addToWatchlist))
+  .delete("/watchlist/:kind/:id", noGuests, h(library.removeFromWatchlist))
   .get("/progress", h(library.progress))
   .post("/progress", h(library.recordPlay))
   .delete("/progress/:kind/:id", h(library.hideProgress))
   .get("/title/:kind/:id", h(library.titleState))
   .get("/stats", h(library.stats));
+
+// The owner's household: accounts for the people they live with, and guest access
+export const householdRoutes = Router()
+  .use(authenticate, ownerOnly)
+  .get("/", h(household.overview))
+  .post("/members", h(household.addMember))
+  .delete("/members/:id", h(household.removeMember))
+  .put("/members/:id/password", h(household.resetPassword))
+  .put("/guest-access", h(household.setGuestAccess));

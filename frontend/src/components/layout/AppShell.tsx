@@ -63,6 +63,7 @@ function AccountMenu() {
   }, [open]);
 
   const initials = user.fullName.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const roleLabel = user.role === "owner" ? "Owner" : user.role === "member" ? "Household" : "Guest · nothing is saved";
 
   return (
     <div ref={ref} className="relative">
@@ -79,7 +80,8 @@ function AccountMenu() {
         <div className="absolute top-full right-0 z-50 mt-2 w-64 animate-pop rounded-panel bg-surface p-2 shadow-pop">
           <div className="px-3 py-2">
             <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
-            <p className="truncate text-xs text-muted">{user.email}</p>
+            <p className="truncate text-xs text-muted">{user.email ?? roleLabel}</p>
+            {user.email && <p className="mt-0.5 text-xs font-medium text-brand">{roleLabel}</p>}
           </div>
           <div className="my-1 h-px bg-line" />
           <Link href="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-ink-2 hover:bg-subtle">
@@ -88,7 +90,7 @@ function AccountMenu() {
           </Link>
           <button type="button" onClick={signOut} className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-ink-2 hover:bg-subtle">
             <IconCircle icon={LogOut} size="md" />
-            Sign out
+            {user.role === "guest" ? "Leave" : "Sign out"}
           </button>
         </div>
       )}
@@ -98,6 +100,8 @@ function AccountMenu() {
 
 /** The frame around every page: a floating top bar, and on phones a floating tab bar. */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { user } = useSession();
+  const nav = NAV.filter((n) => user.role !== "guest" || n.guests !== false);
   const pathname = usePathname();
   const active = activeHref(pathname);
   const [searching, setSearching] = useState(false);
@@ -108,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 rounded-full bg-surface/85 px-2.5 shadow-card backdrop-blur-xl">
           <Logo />
           <nav aria-label="Main" className="ml-2 hidden items-center gap-1 lg:flex">
-            {NAV.map((item) => {
+            {nav.map((item) => {
               const on = active === item.href;
               return (
                 <Link
@@ -132,9 +136,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="ml-auto rounded-full md:hidden">
             <IconCircle icon={Search} size="xl" />
           </button>
-          <Link href="/dashboard" aria-label="Dashboard" className="rounded-full lg:hidden">
-            <IconCircle icon={NAV[5].icon} size="xl" tone={active === "/dashboard" ? "ink" : "subtle"} />
-          </Link>
+          {user.role !== "guest" && (
+            <Link href="/dashboard" aria-label="Dashboard" className="rounded-full lg:hidden">
+              <IconCircle icon={NAV[5].icon} size="xl" tone={active === "/dashboard" ? "ink" : "subtle"} />
+            </Link>
+          )}
           <AccountMenu />
         </div>
         {searching && (
@@ -153,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Phones: the floating pill tab bar */}
       <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 lg:hidden">
         <div className="mx-auto flex max-w-md items-center justify-between rounded-full bg-surface/90 p-1.5 shadow-pop backdrop-blur-xl">
-          {NAV.filter((n) => n.tab).map((item) => {
+          {nav.filter((n) => n.tab).map((item) => {
             const on = active === item.href;
             return (
               <Link

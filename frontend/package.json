@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack -p 3020",
+    "dev": "node server.mjs",
     "build": "next build",
-    "start": "next start -p 3020",
+    "start": "NODE_ENV=production node server.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src"
   },

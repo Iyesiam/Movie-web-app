@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, Film, Layers, Sparkles, Tv } from "lucide-react";
 import { useApi } from "@/lib/useApi";
+import { UserRoundX } from "lucide-react";
+import { useSession } from "@/components/layout/AuthProvider";
 import type { Kind, SavedTitle, Title } from "@/lib/types";
 import { KIND_PLURAL } from "@/lib/titles";
 import { Chip } from "@/components/ui/Chip";
@@ -18,7 +20,7 @@ const FILTERS: { id: Kind | "all"; label: string; icon: typeof Film }[] = [
   { id: "anime", label: "Anime", icon: Sparkles },
 ];
 
-export default function MyListPage() {
+function MyListPageContent() {
   const list = useApi<{ items: SavedTitle[] }>("/library/watchlist");
   const [filter, setFilter] = useState<Kind | "all">("all");
 
@@ -68,4 +70,18 @@ export default function MyListPage() {
       )}
     </div>
   );
+}
+
+/** Guests keep nothing, so they have no list or numbers. */
+export default function MyListPage() {
+  const { user } = useSession();
+  if (user.role === "guest")
+    return (
+      <EmptyState
+        icon={UserRoundX}
+        title="Guests don’t have a list"
+        message="Nothing is saved while you're a guest. Ask for an account to keep a list and pick up where you left off."
+      />
+    );
+  return <MyListPageContent />;
 }

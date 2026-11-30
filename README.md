@@ -4,8 +4,26 @@ A personal movie room, for one person on one computer: movies and series from
 TMDB, anime from AniList, played through the vidy.st player. Keeps your list,
 remembers where you are in each series, and shows what you watch on a dashboard.
 
-Not meant to be published: it runs on `localhost` only, the first account made
-is the only one, and pages tell search engines to stay away.
+Not meant to be published: it runs on this computer and, for the household, on
+the home Wi-Fi only. Pages tell search engines to stay away.
+
+## The household
+
+- **Owner**: the first account, made at `/setup` on the computer MovieNest runs
+  on (never from another device). Runs Settings → Household.
+- **Roommates**: the owner adds them (name, email, a password) and can give one a
+  new password or remove them, list and history included. Each has their own My
+  list, Continue watching and dashboard.
+- **Visitors**: with "Let visitors watch as guests" on, the sign-in page shows
+  **Continue as guest**. Guests browse and watch; nothing is saved, and they
+  have no list or dashboard. Their visit lasts 12 hours; switching guest access
+  off signs every guest out.
+- **Home Wi-Fi only**: other devices open the address shown in Settings
+  (`http://<this computer>:3020`). The backend lets them in only from a
+  home-network address and only while this computer is connected to the router
+  set in `HOME_ROUTER_MAC`, so on a café's Wi-Fi nobody else gets in. This
+  computer always can. `frontend/server.mjs` records each device's real address
+  for these checks (a device can't claim to be this computer).
 
 - **Home**: big rotating slides of what's trending, Continue watching, and rows
   of trending, popular and top rated movies, series and anime.
@@ -50,7 +68,7 @@ npm run dev               # creates the database and its tables on the first sta
 cd frontend
 cp .env.example .env.local
 npm install
-npm run dev
+npm run dev               # or, for the household (faster): npm run build && npm start
 ```
 
 Open http://localhost:3020: the first time it asks you to make your account.
@@ -81,7 +99,7 @@ files, which git ignores.
 ## Checks
 
 ```bash
-cd backend && npm test        # 17 integration tests on a separate movienest_test database,
+cd backend && npm test        # 21 integration tests on a separate movienest_test database,
                               # against a fake TMDB and AniList (no internet or key needed)
 cd frontend && npm run typecheck && npm run lint && npm run build
 ```

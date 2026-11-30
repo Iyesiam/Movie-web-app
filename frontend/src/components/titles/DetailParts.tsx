@@ -10,6 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { KIND_ICON } from "./TitleCard";
 import { ListButton } from "./ListButton";
+import { useSession } from "@/components/layout/AuthProvider";
 
 /** The top of a title's page: its picture, name, facts and the main buttons. */
 export function DetailHero({
@@ -30,6 +31,7 @@ export function DetailHero({
   trailer: Trailer;
 }) {
   const [showTrailer, setShowTrailer] = useState(false);
+  const { user } = useSession();
   return (
     <section className="mn-on-picture relative min-h-[52vh] overflow-hidden rounded-card bg-night">
       {(t.backdrop || t.poster) && <Image src={(t.backdrop || t.poster)!} alt="" fill priority sizes="100vw" className="object-cover opacity-90" />}
@@ -71,7 +73,7 @@ export function DetailHero({
                 Trailer
               </Button>
             )}
-            <ListButton title={t} inList={inList} onChange={onListChange} />
+            {user.role !== "guest" && <ListButton title={t} inList={inList} onChange={onListChange} />}
           </div>
         </div>
       </div>

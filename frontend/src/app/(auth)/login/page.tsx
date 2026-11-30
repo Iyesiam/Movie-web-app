@@ -2,58 +2,94 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LogIn } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { LogIn, UserRound } from "lucide-react";
+import { ApiError, api, errorMessage } from "@/lib/api";
+import type { AuthStatus } from "@/lib/types";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
+import { NotHome } from "@/components/layout/NotHome";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 
-function LoginForm() {
+function LoginForm({ status }: { status: AuthStatus | null }) {
   const router = useRouter();
   const params = useSearchParams();
   const [form, setForm] = useState({ email: "", password: "", remember: true });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"login" | "guest" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // A fresh install has no account yet: make it first
-  useEffect(() => {
-    api<{ needsSetup: boolean }>("/auth/status")
-      .then((s) => s.needsSetup && router.replace("/setup"))
-      .catch(() => undefined);
-  }, [router]);
+  const next = () => {
+    const to = params.get("next");
+    router.replace(to && to.startsWith("/") && !to.startsWith("//") ? to : "/");
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    setBusy("login");
     setError(null);
     try {
       await api("/auth/login", { method: "POST", body: form });
-      const next = params.get("next");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      next();
     } catch (err) {
       setError(errorMessage(err));
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function asGuest() {
+    setBusy("guest");
+    setError(null);
+    try {
+      await api("/auth/guest", { method: "POST" });
+      next();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(null);
     }
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-      <Field label="Password" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-      <Toggle checked={form.remember} onChange={(remember) => setForm({ ...form, remember })} label="Keep me signed in" description="For 30 days on this computer" />
-      <FormError message={error} />
-      <Button type="submit" icon={LogIn} size="lg" busy={busy} className="w-full">
-        Sign in
-      </Button>
-    </form>
+    <div className="space-y-6">
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <Field label="Password" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <Toggle checked={form.remember} onChange={(remember) => setForm({ ...form, remember })} label="Keep me signed in" description="For 30 days on this device" />
+        <FormError message={error} />
+        <Button type="submit" icon={LogIn} size="lg" busy={busy === "login"} disabled={busy === "guest"} className="w-full">
+          Sign in
+        </Button>
+      </form>
+      {status?.guestAccess && (
+        <div className="border-t border-line pt-6">
+          <p className="mb-3 text-center text-sm text-muted">Just visiting? Watch without an account. Nothing is saved.</p>
+          <Button icon={UserRound} variant="secondary" size="lg" busy={busy === "guest"} disabled={busy === "login"} onClick={asGuest} className="w-full">
+            Continue as guest
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
 export default function LoginPage() {
+  const router = useRouter();
+  const [status, setStatus] = useState<AuthStatus | null>(null);
+  const [away, setAway] = useState(false);
+
+  useEffect(() => {
+    api<AuthStatus>("/auth/status")
+      .then((s) => {
+        // A fresh install has no account yet: make it first, on the computer itself
+        if (s.needsSetup && s.onThisComputer) router.replace("/setup");
+        setStatus(s);
+      })
+      .catch((err) => err instanceof ApiError && err.status === 403 && setAway(true));
+  }, [router]);
+
+  if (away) return <NotHome />;
   return (
     <AuthCard title="Welcome back" subtitle="Sign in to pick up where you left off.">
       <Suspense>
-        <LoginForm />
+        <LoginForm status={status} />
       </Suspense>
     </AuthCard>
   );

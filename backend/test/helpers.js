@@ -118,7 +118,7 @@ export async function startSuite({ tmdbToken = "test-token" } = {}) {
   const { env } = await import("../src/config/env.js");
   assert.match(env.db.name, /_test$/, "tests empty the users table: run them with npm test (DB_NAME=movienest_test)");
   // env was read when first imported: set what this suite needs
-  Object.assign(env.tmdb, { token: tmdbToken, apiUrl: `${fake.base}/tmdb`, imageUrl: "https://img.tmdb.test" });
+  Object.assign(env.tmdb, { token: tmdbToken, apiUrl: `${fake.base}/tmdb`, imageUrl: "https://img.tmdb.test", region: "RW" });
   env.anilistUrl = `${fake.base}/anilist`;
 
   const { migrate } = await import("../src/db/migrate.js");
@@ -127,7 +127,12 @@ export async function startSuite({ tmdbToken = "test-token" } = {}) {
   const { clearCache } = await import("../src/services/cache.js");
   const { default: app } = await import("../src/app.js");
 
-  for (const table of ["watch_events", "watch_progress", "watchlist", "auth_sessions", "users"]) await pool.query(`DELETE FROM ${table}`);
+  for (const table of ["watch_events", "watch_progress", "watchlist", "auth_sessions", "users", "app_settings"]) await pool.query(`DELETE FROM ${table}`);
+  // the home router, as this computer sees it: tests change it to "leave home"
+  const network = await import("../src/services/network.js");
+  env.homeRouterMac = "aa:bb:cc:dd:ee:01";
+  let router = "aa:bb:cc:dd:ee:01";
+  network.setRouterMacReader(async () => router);
   clearCache();
 
   const server = await new Promise((resolve) => {
@@ -135,11 +140,18 @@ export async function startSuite({ tmdbToken = "test-token" } = {}) {
   });
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-  /** fetch against the API: JSON in, { status, body, cookie } out. */
-  async function call(method, path, { body, cookie } = {}) {
+  /**
+   * fetch against the API: JSON in, { status, body, cookie } out. `from` is the
+   * device's address as the website's proxy passes it on (this computer if left out).
+   */
+  async function call(method, path, { body, cookie, from } = {}) {
     const res = await fetch(baseUrl + path, {
       method,
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+      headers: {
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...(from ? { "X-Forwarded-For": from } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
@@ -161,6 +173,11 @@ export async function startSuite({ tmdbToken = "test-token" } = {}) {
     env,
     clearCache,
     fakeRequests: fake.requests,
+    /** Moves this computer to another network (a café) or back home. */
+    setRouter(mac) {
+      router = mac;
+      network.setRouterMacReader(async () => router);
+    },
     async stop() {
       await new Promise((resolve) => server.close(resolve));
       await new Promise((resolve) => fake.server.close(resolve));

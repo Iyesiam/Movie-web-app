@@ -35,6 +35,8 @@ export async function removeFromWatchlist(req, res) {
 }
 
 export async function recordPlay(req, res) {
+  // a guest's plays are not kept: nothing to continue, nothing on a dashboard
+  if (req.user.role === "guest") return res.status(200).json({ counted: false });
   const t = titleFrom(req.body);
   const episodic = t.kind !== "movie";
   const play = {
