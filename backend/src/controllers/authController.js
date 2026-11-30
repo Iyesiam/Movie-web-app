@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { env, isProd } from "../config/env.js";
-import { createOwner, findUserByEmail, guestAccountId, hasOwner } from "../db/users.js";
-import { guestAccessOn } from "../db/settings.js";
+import { createMember, createOwner, findUserByEmail, guestAccountId, hasOwner } from "../db/users.js";
+import { getSetting, guestAccessOn } from "../db/settings.js";
 import { createSession, revokeSession, sessionHours } from "../db/sessions.js";
 import { AUTH_COOKIE } from "../middleware/authMiddleware.js";
 import { isLoopback } from "../services/network.js";
@@ -32,6 +32,9 @@ export async function status(req, res) {
     needsSetup: !(await hasOwner()),
     tmdbConfigured: Boolean(env.tmdb.token),
     guestAccess: await guestAccessOn(),
+    // "Create an account" with the household's join code (the home Wi-Fi password)
+    selfSignup: Boolean(await getSetting("join_code_hash")),
+    joinHint: await getSetting("join_code_hint"),
     onThisComputer: isLoopback(req.ip),
   });
 }
@@ -54,6 +57,23 @@ export async function login(req, res) {
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok) throw new HttpError(401, "Wrong email or password");
   res.json({ user: await signIn(req, res, user, { remember: Boolean(req.body?.remember) }) });
+}
+
+/**
+ * Someone at home makes their own account by giving the household's join code
+ * (the owner sets it, usually the home Wi-Fi password). They become a member:
+ * their own list, the owner can remove them. Only a hash of the code is kept.
+ */
+export async function join(req, res) {
+  const hash = await getSetting("join_code_hash");
+  if (!hash) throw new HttpError(403, "Making your own account is switched off. Ask the owner to add you.");
+  const fullName = v.text(req.body?.fullName, "Name", { max: 120 });
+  const email = v.email(req.body?.email);
+  const password = v.text(req.body?.password, "Password", { min: 10, max: 200 });
+  const code = typeof req.body?.code === "string" ? req.body.code : "";
+  if (!(await bcrypt.compare(code, hash))) throw new HttpError(403, `That isn't the ${(await getSetting("join_code_hint")) ?? "household code"}.`);
+  const id = await createMember({ email, fullName, passwordHash: await bcrypt.hash(password, 12) });
+  res.status(201).json({ user: await signIn(req, res, { id, email, fullName, role: "member" }, { remember: true }) });
 }
 
 /** A visitor comes in without an account, when the owner has switched guest access on. */

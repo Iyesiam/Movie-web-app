@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LogIn, UserRound } from "lucide-react";
+import Link from "next/link";
+import { LogIn, UserPlus, UserRound } from "lucide-react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { AuthStatus } from "@/lib/types";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
@@ -58,6 +59,14 @@ function LoginForm({ status }: { status: AuthStatus | null }) {
           Sign in
         </Button>
       </form>
+      {status?.selfSignup && (
+        <Link href="/join" className="flex items-center justify-center gap-2 rounded-full py-2 text-sm font-medium text-muted hover:text-ink">
+          <span className="flex size-6 items-center justify-center rounded-full bg-subtle">
+            <UserPlus className="size-3.5" aria-hidden />
+          </span>
+          New here? Create your account
+        </Link>
+      )}
       {status?.guestAccess && (
         <div className="border-t border-line pt-6">
           <p className="mb-3 text-center text-sm text-muted">Just visiting? Watch without an account. Nothing is saved.</p>

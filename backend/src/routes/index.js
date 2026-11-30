@@ -27,6 +27,7 @@ export const authRoutes = Router()
   .post("/setup", authLimit, h(auth.setup))
   .post("/login", authLimit, h(auth.login))
   .post("/guest", authLimit, h(auth.guest))
+  .post("/join", authLimit, h(auth.join))
   .post("/logout", authenticate, h(auth.logout))
   .get("/me", authenticate, h(auth.me));
 
@@ -61,4 +62,8 @@ export const householdRoutes = Router()
   .post("/members", h(household.addMember))
   .delete("/members/:id", h(household.removeMember))
   .put("/members/:id/password", h(household.resetPassword))
-  .put("/guest-access", h(household.setGuestAccess));
+  .put("/guest-access", h(household.setGuestAccess))
+  .get("/networks", h(household.networks))
+  .post("/join-code/wifi", h(household.joinCodeFromWifi))
+  .put("/join-code", h(household.setJoinCode))
+  .delete("/join-code", h(household.clearJoinCode));

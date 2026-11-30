@@ -14,6 +14,7 @@ import { IconCircle } from "@/components/ui/IconCircle";
 import { Bone } from "@/components/ui/Skeleton";
 import { LoadError } from "@/components/ui/States";
 import { Toggle } from "@/components/ui/Toggle";
+import { SelfSignup } from "./SelfSignup";
 
 const EMPTY = { fullName: "", email: "", password: "" };
 
@@ -157,6 +158,8 @@ export function Household() {
                 : "Visitors need an account to come in."
             }
           />
+
+          <SelfSignup state={h.selfSignup} onChange={(selfSignup) => data.setData({ ...h, selfSignup })} />
 
           {notice && (
             <p role="status" className="rounded-2xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand-strong">

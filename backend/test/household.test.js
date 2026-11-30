@@ -95,3 +95,38 @@ test("guests: only when switched on, keep nothing, and are sent out when it is s
   assert.equal((await s.call("GET", "/auth/me", { cookie: guest, from: PHONE })).status, 401, "switching off sends guests out");
   assert.equal((await s.call("PUT", "/household/guest-access", { cookie: owner, body: { enabled: "yes" } })).status, 400);
 });
+
+test("people make their own account with the household code, and only with it", async () => {
+  const person = { fullName: "New Roommate", email: "new@movienest.test", password: PASSWORD };
+  const off = await s.call("POST", "/auth/join", { from: PHONE, body: { ...person, code: "anything" } });
+  assert.equal(off.status, 403);
+  assert.match(off.body.message, /switched off/);
+  assert.equal((await s.call("GET", "/auth/status", { from: PHONE })).body.selfSignup, false);
+
+  assert.equal((await s.call("PUT", "/household/join-code", { cookie: owner, body: { code: "short" } })).status, 400);
+  assert.equal((await s.call("PUT", "/household/join-code", { cookie: owner, body: { code: "home-wifi-pass" } })).status, 200);
+  const status = (await s.call("GET", "/auth/status", { from: PHONE })).body;
+  assert.equal(status.selfSignup, true);
+  assert.equal(status.joinHint, "household code");
+  // only a hash is stored
+  const [[stored]] = await s.pool.query("SELECT value FROM app_settings WHERE name = 'join_code_hash'");
+  assert.notEqual(stored.value, "home-wifi-pass");
+
+  const wrong = await s.call("POST", "/auth/join", { from: PHONE, body: { ...person, code: "guess-guess" } });
+  assert.equal(wrong.status, 403);
+  assert.equal(wrong.body.message, "That isn't the household code.");
+
+  const joined = await s.call("POST", "/auth/join", { from: PHONE, body: { ...person, code: "home-wifi-pass" } });
+  assert.equal(joined.status, 201);
+  assert.equal(joined.body.user.role, "member");
+  assert.equal((await s.call("GET", "/auth/me", { cookie: joined.cookie, from: PHONE })).status, 200);
+  assert.ok((await s.call("GET", "/household", { cookie: owner })).body.members.some((m) => m.email === person.email), "the owner sees them");
+  assert.equal((await s.call("POST", "/auth/join", { from: PHONE, body: { ...person, code: "home-wifi-pass" } })).status, 409, "same email twice");
+
+  // reading the Mac's Wi-Fi passwords is only for the owner, on the Mac
+  assert.equal((await s.call("GET", "/household/networks", { cookie: joined.cookie, from: PHONE })).status, 403);
+  assert.equal((await s.call("POST", "/household/join-code/wifi", { cookie: owner, from: PHONE, body: { network: "x" } })).status, 403);
+
+  await s.call("DELETE", "/household/join-code", { cookie: owner });
+  assert.equal((await s.call("POST", "/auth/join", { from: PHONE, body: { ...person, email: "later@movienest.test", code: "home-wifi-pass" } })).status, 403);
+});

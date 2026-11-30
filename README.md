@@ -14,6 +14,13 @@ the home Wi-Fi only. Pages tell search engines to stay away.
 - **Roommates**: the owner adds them (name, email, a password) and can give one a
   new password or remove them, list and history included. Each has their own My
   list, Continue watching and dashboard.
+- **Making their own account**: with "Let people at home make their own
+  account" on, the sign-in page shows **Create your account**. They choose their
+  name, email and password and type the household code: the home Wi-Fi password
+  (Settings picks the network this Mac has saved; macOS asks the owner to allow
+  reading it) or a code the owner types. Only a hash of the code is kept. They
+  become members like the ones the owner adds. Update it when the Wi-Fi password
+  changes; switch it off any time.
 - **Visitors**: with "Let visitors watch as guests" on, the sign-in page shows
   **Continue as guest**. Guests browse and watch; nothing is saved, and they
   have no list or dashboard. Their visit lasts 12 hours; switching guest access
@@ -99,7 +106,7 @@ files, which git ignores.
 ## Checks
 
 ```bash
-cd backend && npm test        # 21 integration tests on a separate movienest_test database,
+cd backend && npm test        # 22 integration tests on a separate movienest_test database,
                               # against a fake TMDB and AniList (no internet or key needed)
 cd frontend && npm run typecheck && npm run lint && npm run build
 ```
