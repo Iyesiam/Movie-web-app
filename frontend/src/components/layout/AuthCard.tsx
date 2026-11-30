@@ -1,3 +1,8 @@
+"use client";
+
+import { useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { IconCircle } from "@/components/ui/IconCircle";
 import { LogoMark } from "./Logo";
 
 /** The sign-in and setup pages: one card in the middle of a dark, poster-lit room. */
@@ -17,15 +22,40 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
   );
 }
 
+const INPUT = "h-12 w-full rounded-2xl border border-line bg-subtle px-4 text-[15px] text-ink outline-none placeholder:text-faint focus:border-brand focus:bg-surface";
+
 export function Field({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  if (input.type === "password") return <PasswordField label={label} {...input} />;
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium text-ink-2">{label}</span>
-      <input
-        {...input}
-        className="h-12 w-full rounded-2xl border border-line bg-subtle px-4 text-[15px] text-ink outline-none placeholder:text-faint focus:border-brand focus:bg-surface"
-      />
+      <input {...input} className={INPUT} />
     </label>
+  );
+}
+
+/** A password box with a button to show or hide what was typed. */
+function PasswordField({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const [visible, setVisible] = useState(false);
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink-2">
+        {label}
+      </label>
+      <div className="relative">
+        <input {...input} id={id} type={visible ? "text" : "password"} className={`${INPUT} pr-14`} />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
+          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full transition-transform active:scale-95"
+        >
+          <IconCircle icon={visible ? EyeOff : Eye} size="lg" tone={visible ? "brand" : "surface"} />
+        </button>
+      </div>
+    </div>
   );
 }
 
