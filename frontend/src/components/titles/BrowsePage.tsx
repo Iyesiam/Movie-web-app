@@ -13,6 +13,7 @@ import { GridSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState, LoadError } from "@/components/ui/States";
 import { TitleGrid } from "./TitleCard";
 import { TmdbNotice } from "./TmdbNotice";
+import { CountrySelect } from "./CountrySelect";
 import { useSession } from "@/components/layout/AuthProvider";
 
 const SORTS = [
@@ -32,6 +33,7 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
   const sort = params.get("sort") ?? "popular";
   const genre = params.get("genre") ?? "";
   const year = params.get("year") ?? "";
+  const country = params.get("country") ?? "";
 
   const [items, setItems] = useState<Title[]>([]);
   const [meta, setMeta] = useState<Omit<Page, "items"> | null>(null);
@@ -44,8 +46,8 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
   }, []);
 
   function set(next: Record<string, string>) {
-    const merged = { sort, genre, year, ...next };
-    router.replace(`${pathname}${query({ sort: merged.sort === "popular" ? "" : merged.sort, genre: merged.genre, year: merged.year })}`, { scroll: false });
+    const merged = { sort, genre, year, country, ...next };
+    router.replace(`${pathname}${query({ sort: merged.sort === "popular" ? "" : merged.sort, genre: merged.genre, year: merged.year, country: merged.country })}`, { scroll: false });
   }
 
   useEffect(() => {
@@ -53,7 +55,7 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
     if (kind !== "anime" && !tmdbConfigured) return;
     let live = true;
     setState({ loading: true, more: false, error: null });
-    api<Page>(`${ENDPOINT[kind]}${query({ sort, genre, year })}`)
+    api<Page>(`${ENDPOINT[kind]}${query({ sort, genre, year, country })}`)
       .then((page) => {
         if (!live) return;
         setItems(page.items);
@@ -64,13 +66,13 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
     return () => {
       live = false;
     };
-  }, [kind, sort, genre, year, attempt, tmdbConfigured]);
+  }, [kind, sort, genre, year, country, attempt, tmdbConfigured]);
 
   async function showMore() {
     if (!meta) return;
     setState((s) => ({ ...s, more: true }));
     try {
-      const page = await api<Page>(`${ENDPOINT[kind]}${query({ sort, genre, year, page: meta.page + 1 })}`);
+      const page = await api<Page>(`${ENDPOINT[kind]}${query({ sort, genre, year, country, page: meta.page + 1 })}`);
       // a title that moved between pages while browsing is shown once
       setItems((list) => [...list, ...page.items.filter((t) => !list.some((x) => x.id === t.id))]);
       setMeta(page);
@@ -81,6 +83,7 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
   }
 
   const genreName = meta?.genres.find((g) => String(g.id) === genre)?.name;
+  const countryName = meta?.countries.find((c) => c.id === country)?.name;
 
   return (
     <div className="space-y-6">
@@ -112,6 +115,7 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 size-3.5 text-muted" aria-hidden />
             </label>
+            {meta && <CountrySelect countries={meta.countries} value={country} onChange={(c) => set({ country: c })} />}
           </div>
 
           {meta && meta.genres.length > 0 && (
@@ -135,7 +139,7 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
             <EmptyState
               icon={Tag}
               title={`No ${KIND_PLURAL[kind].toLowerCase()} match`}
-              message={`Nothing${genreName ? ` in ${genreName}` : ""}${year ? ` from ${year}` : ""}. Try another year or genre.`}
+              message={`Nothing${genreName ? ` in ${genreName}` : ""}${countryName ? ` from ${countryName}` : ""}${year ? ` in ${year}` : ""}. Try another year, genre or country.`}
             />
           ) : (
             <>

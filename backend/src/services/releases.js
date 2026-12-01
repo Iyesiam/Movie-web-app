@@ -1,0 +1,125 @@
+import * as tmdb from "./tmdb.js";
+import * as anilist from "./anilist.js";
+import { pool } from "../db/pool.js";
+import { HttpError } from "../utils/http.js";
+
+// "New": what came out on a day (or the past week), in this computer's time
+// zone: films released, series and anime episodes that aired, with the titles
+// someone follows (on their list or in Continue watching) put first.
+
+export const RANGES = ["today", "yesterday", "week"];
+
+const pad = (n) => String(n).padStart(2, "0");
+const dayString = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** The days asked for, as dates (for TMDB) and as moments (for AniList), local time. */
+export function rangeOf(range, now = new Date()) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = 24 * 3600 * 1000;
+  const start = range === "yesterday" ? new Date(midnight - day) : range === "week" ? new Date(midnight - 6 * day) : midnight;
+  const end = range === "yesterday" ? midnight : new Date(+midnight + day);
+  const last = new Date(+end - day);
+  return { range, from: dayString(start), to: dayString(last), fromTs: Math.floor(start / 1000), toTs: Math.floor(end / 1000) };
+}
+
+const inRange = (date, r) => Boolean(date) && date >= r.from && date <= r.to;
+
+/**
+ * The newest episode of a series dated within the range, or null. TMDB moves an
+ * episode from "next" to "last" only once it has aired in its own country (often
+ * the US evening, after midnight here), so a "next" episode dated today counts too.
+ */
+async function latestEpisode(id, r) {
+  const raw = await tmdb.tmdb(`/tv/${id}`).catch(() => null);
+  const e = [raw?.next_episode_to_air, raw?.last_episode_to_air].find((x) => x && inRange(x.air_date, r));
+  if (!e) return null;
+  return {
+    show: raw,
+    episode: { season: e.season_number, number: e.episode_number, name: e.name || null, still: tmdb.image(e.still_path, "w300"), date: e.air_date },
+  };
+}
+
+async function newSeries(r, country) {
+  // News and talk shows air every day: they would fill the row
+  const page = await tmdb.list("/discover/tv", "tv", {
+    "air_date.gte": r.from,
+    "air_date.lte": r.to,
+    sort_by: "popularity.desc",
+    without_genres: "10763,10767",
+    with_origin_country: country,
+    include_adult: false,
+  });
+  const top = page.items.filter((t) => t.poster).slice(0, 24);
+  const found = await Promise.all(top.map(async (t) => ({ t, latest: await latestEpisode(t.id, r) })));
+  return found.filter((x) => x.latest).map(({ t, latest }) => ({ ...t, episode: latest.episode }));
+}
+
+async function newMovies(r, country) {
+  const page = await tmdb.list("/discover/movie", "movie", {
+    "primary_release_date.gte": r.from,
+    "primary_release_date.lte": r.to,
+    sort_by: "popularity.desc",
+    with_origin_country: country,
+    include_adult: false,
+  });
+  return page.items.filter((t) => t.poster).slice(0, 24);
+}
+
+/** What someone follows: their list and Continue watching. */
+async function followed(userId) {
+  const [rows] = await pool.execute(
+    `SELECT kind, title_id AS id FROM watchlist WHERE user_id = ?
+     UNION SELECT kind, title_id FROM watch_progress WHERE user_id = ? AND hidden = 0`,
+    [userId, userId],
+  );
+  return rows;
+}
+
+export async function releases(userId, range, { country } = {}) {
+  if (!RANGES.includes(range)) throw new HttpError(400, "Choose today, yesterday or week");
+  const r = rangeOf(range);
+  const withTmdb = tmdb.tmdbConfigured();
+
+  const [series, movies, anime, follows] = await Promise.all([
+    withTmdb ? newSeries(r, country).catch(() => []) : [],
+    withTmdb ? newMovies(r, country).catch(() => []) : [],
+    anilist.airing({ from: r.fromTs, to: r.toTs, country }).catch(() => []),
+    userId ? followed(userId) : [],
+  ]);
+
+  // From your list: also the followed series and films that the popular lists above leave out
+  const followedSet = new Set(follows.map((f) => `${f.kind}-${f.id}`));
+  const isFollowed = (t) => followedSet.has(`${t.kind}-${t.id}`);
+  const extraSeries = withTmdb
+    ? await Promise.all(
+        follows
+          .filter((f) => f.kind === "tv" && !series.some((s) => s.id === f.id))
+          .slice(0, 30)
+          .map(async (f) => {
+            const latest = await latestEpisode(f.id, r);
+            return latest ? { ...tmdb.toTitle(latest.show, "tv"), episode: latest.episode } : null;
+          }),
+      )
+    : [];
+  const extraMovies = withTmdb
+    ? await Promise.all(
+        follows
+          .filter((f) => f.kind === "movie" && !movies.some((m) => m.id === f.id))
+          .slice(0, 30)
+          .map(async (f) => {
+            const raw = await tmdb.tmdb(`/movie/${f.id}`).catch(() => null);
+            return raw && inRange(raw.release_date, r) ? tmdb.toTitle(raw, "movie") : null;
+          }),
+      )
+    : [];
+
+  const mine = [...series.filter(isFollowed), ...extraSeries.filter(Boolean), ...anime.filter(isFollowed), ...movies.filter(isFollowed), ...extraMovies.filter(Boolean)];
+  return {
+    range: { name: range, from: r.from, to: r.to },
+    tmdbConfigured: withTmdb,
+    following: mine,
+    series: series.filter((t) => !isFollowed(t)),
+    anime: anime.filter((t) => !isFollowed(t)),
+    movies: movies.filter((t) => !isFollowed(t)),
+  };
+}

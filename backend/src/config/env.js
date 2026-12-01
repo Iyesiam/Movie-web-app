@@ -23,7 +23,9 @@ export const env = {
   // as `arp` shows it. Empty: only this computer can use the app.
   homeRouterMac: (process.env.HOME_ROUTER_MAC || "").trim().toLowerCase(),
   // Where the website listens, to tell the household which address to open
-  webPort: Number(process.env.WEB_PORT || 3020),
+  webPort: Number(process.env.WEB_PORT || 80),
+  // The name other devices type: <LOCAL_NAME>.local, announced on the home Wi-Fi (ops/run-name.sh)
+  localName: process.env.LOCAL_NAME || "movienest",
   // Sign-in attempts allowed per IP address every 15 minutes
   authRateLimit: Number(process.env.AUTH_RATE_LIMIT || 20),
   tmdb: {

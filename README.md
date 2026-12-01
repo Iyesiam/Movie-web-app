@@ -31,20 +31,27 @@ the home Wi-Fi only. Pages tell search engines to stay away.
   **Continue as guest**. Guests browse and watch; nothing is saved, and they
   have no list or dashboard. Their visit lasts 12 hours; switching guest access
   off signs every guest out.
-- **Home Wi-Fi only**: other devices open the address shown in Settings
-  (`http://<this computer>:3020`). The backend lets them in only from a
+- **Home Wi-Fi only**: other devices open **http://movienest.local** (announced on
+  the home Wi-Fi by `ops/run-name.sh`), or the number address shown in Settings
+  for TVs that don't open `.local` names. The backend lets them in only from a
   home-network address and only while this computer is connected to the router
-  set in `HOME_ROUTER_MAC`, so on a café's Wi-Fi nobody else gets in. This
-  computer always can. `frontend/server.mjs` records each device's real address
+  set in `HOME_ROUTER_MAC`, so on a café's Wi-Fi nobody else gets in, not even
+  to a sign-in page. This computer always can, wherever it is. `frontend/server.mjs` records each device's real address
   for these checks (a device can't claim to be this computer).
 
 - **Home**: big slides of what's trending, changing every 3 seconds, Continue watching, and rows
   of trending, popular and top rated movies, series and anime.
-- **Movies, Series, Anime**: sort (popular, top rated, newest), filter by genre
-  and year, and "Show more". Filters live in the address, so Back keeps them.
+- **New**: what came out today, yesterday or this week (this computer's time
+  zone): new episodes of the series and anime you follow first (your list and
+  Continue watching), then other new episodes and new films. Filter by country.
+  An episode opens straight in the player.
+- **Movies, Series, Anime**: sort (popular, top rated, newest), filter by genre,
+  year and country of origin (only Korean, say), and "Show more". Filters live in the address, so Back keeps them.
 - **Search**: one box for all three.
 - **A title's page**: picture, summary, rating, trailer, cast, details, where to
-  watch it in your country (TMDB), similar titles. Series get a season picker
+  watch it in your country (TMDB), similar titles. Click someone in the cast for
+  their page: biography and filmography (best known first, or newest). For
+  anime, each character's voice actor opens theirs (AniList). Series get a season picker
   and episode list; long anime (One Piece) get numbered episodes in blocks of 100.
 - **Player** (`/watch/...`): the vidy.st player in the accent colour, with the
   next and previous episode, across seasons. Opening an episode moves Continue
@@ -84,7 +91,7 @@ npm install
 npm run dev               # or, for the household (faster): npm run build && npm start
 ```
 
-Open http://localhost:3020: the first time it asks you to make your account.
+Open http://localhost (or http://localhost:3020 with `npm run dev` before PORT=80): the first time it asks you to make your account.
 
 **TMDB key**: on themoviedb.org, Settings → API, create a key for personal,
 non-commercial use, and put the **API Read Access Token** after `TMDB_TOKEN=` in
@@ -97,9 +104,9 @@ series show what to do.
 the home Wi-Fi, with nobody starting anything:
 
 - a watcher (`ops/watch.sh`) runs at login, every minute and whenever the network
-  changes. On the home router's network (`HOME_ROUTER_MAC`) it starts MySQL,
-  the API and the website; elsewhere it stops the API and the website (MySQL is
-  left running for other projects).
+  changes. It keeps MySQL, the API and the website running wherever the Mac is
+  (on this Mac, MovieNest works anywhere), and announces `movienest.local` only
+  on the home router's network (`HOME_ROUTER_MAC`).
 - launchd restarts the API or the website if either stops. The website is
   rebuilt first when the code changed since the last build.
 - `bash ops/status.sh` shows what is running; logs are in
@@ -130,7 +137,7 @@ files, which git ignores.
 ## Checks
 
 ```bash
-cd backend && npm test        # 22 integration tests on a separate movienest_test database,
+cd backend && npm test        # 28 integration tests on a separate movienest_test database,
                               # against a fake TMDB and AniList (no internet or key needed)
 cd frontend && npm run typecheck && npm run lint && npm run build
 ```

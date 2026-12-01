@@ -5,7 +5,7 @@ import { cached } from "./cache.js";
 // Anime from AniList's public GraphQL API (no key), shaped into the same
 // "title" objects as movies and series, with kind "anime".
 
-async function anilist(query, variables = {}) {
+async function anilist(query, variables = {}, cacheOptions = {}) {
   return cached(`anilist:${query}:${JSON.stringify(variables)}`, async () => {
     let res;
     try {
@@ -23,7 +23,43 @@ async function anilist(query, variables = {}) {
     if (res.status === 429) throw new HttpError(503, "AniList is busy (too many requests). Wait a minute and try again.");
     if (!res.ok || !body?.data) throw new HttpError(502, `AniList answered with an error (${res.status}). Try again in a moment.`);
     return body.data;
-  });
+  }, cacheOptions);
+}
+
+/** The countries anime come from on AniList (Japan, and Korean, Chinese and Taiwanese animation). */
+export const ANIME_COUNTRIES = [
+  { id: "JP", name: "Japan" },
+  { id: "KR", name: "South Korea" },
+  { id: "CN", name: "China" },
+  { id: "TW", name: "Taiwan" },
+];
+
+/** Episodes that came out between two moments (unix seconds), each show once with its latest episode. */
+export async function airing({ from, to, country } = {}) {
+  const data = await anilist(
+    `query ($from: Int, $to: Int) {
+      Page(page: 1, perPage: 50) {
+        airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME_DESC) {
+          episode
+          airingAt
+          media { ${LIST_FIELDS} isAdult countryOfOrigin popularity }
+        }
+      }
+    }`,
+    { from: from - 1, to },
+    { minutes: 10 },
+  );
+  const seen = new Map();
+  for (const s of data.Page.airingSchedules) {
+    const m = s.media;
+    if (!m || m.isAdult || (country && m.countryOfOrigin !== country) || seen.has(m.id)) continue;
+    seen.set(m.id, {
+      ...toTitle(m),
+      popularity: m.popularity ?? 0,
+      episode: { season: null, number: s.episode, name: null, still: null, date: new Date(s.airingAt * 1000).toISOString() },
+    });
+  }
+  return [...seen.values()].sort((a, b) => b.popularity - a.popularity).map(({ popularity, ...t }) => t);
 }
 
 const LIST_FIELDS = `
@@ -83,15 +119,15 @@ export function toTitle(raw) {
 const SORTS = { popular: "POPULARITY_DESC", rating: "SCORE_DESC", newest: "START_DATE_DESC", trending: "TRENDING_DESC" };
 
 /** A page of anime, filtered by genre and year and sorted. Adult titles are never shown. */
-export async function browse({ genre, year, sort = "popular", page = 1, perPage = 24, search } = {}) {
+export async function browse({ genre, year, country, sort = "popular", page = 1, perPage = 24, search } = {}) {
   const data = await anilist(
-    `query ($page: Int, $perPage: Int, $sort: [MediaSort], $genre: String, $year: Int, $search: String) {
+    `query ($page: Int, $perPage: Int, $sort: [MediaSort], $genre: String, $year: Int, $search: String, $country: CountryCode) {
       Page(page: $page, perPage: $perPage) {
         pageInfo { currentPage lastPage }
-        media(type: ANIME, isAdult: false, sort: $sort, genre: $genre, seasonYear: $year, search: $search, status_not: NOT_YET_RELEASED) { ${LIST_FIELDS} }
+        media(type: ANIME, isAdult: false, sort: $sort, genre: $genre, seasonYear: $year, search: $search, countryOfOrigin: $country, status_not: NOT_YET_RELEASED) { ${LIST_FIELDS} }
       }
     }`,
-    { page, perPage, sort: [search ? "SEARCH_MATCH" : SORTS[sort] ?? SORTS.popular], genre: genre || undefined, year: year || undefined, search: search || undefined },
+    { page, perPage, sort: [search ? "SEARCH_MATCH" : SORTS[sort] ?? SORTS.popular], genre: genre || undefined, year: year || undefined, search: search || undefined, country: country || undefined },
   );
   return {
     items: data.Page.media.map(toTitle),
@@ -105,6 +141,58 @@ export async function genreList() {
   return data.GenreCollection.filter((g) => g !== "Hentai").map((name) => ({ id: name, name }));
 }
 
+/** A voice actor's (or director's) page: who they are and the anime they worked on, most popular first. */
+export async function staff(id) {
+  const data = await anilist(
+    `query ($id: Int) {
+      Staff(id: $id) {
+        id
+        name { full native }
+        image { large }
+        description(asHtml: false)
+        primaryOccupations
+        homeTown
+        dateOfBirth { year month day }
+        dateOfDeath { year month day }
+        characterMedia(sort: [POPULARITY_DESC], perPage: 50) {
+          edges { characterRole characters { name { full } } node { ${LIST_FIELDS} isAdult type } }
+        }
+        staffMedia(sort: [POPULARITY_DESC], perPage: 25, type: ANIME) {
+          edges { staffRole node { ${LIST_FIELDS} isAdult type } }
+        }
+      }
+    }`,
+    { id },
+  );
+  const raw = data.Staff;
+  if (!raw) throw new HttpError(404, "That person was not found");
+  const date = (d) => (d?.year ? [d.year, d.month, d.day].filter(Boolean).map((n) => String(n).padStart(2, "0")).join("-") : null);
+
+  const byTitle = new Map();
+  const add = (node, role) => {
+    if (!node || node.isAdult || node.type !== "ANIME") return;
+    const seen = byTitle.get(node.id);
+    if (seen) return role && !seen.roles.includes(role) && seen.roles.push(role);
+    byTitle.set(node.id, { title: toTitle(node), roles: role ? [role] : [] });
+  };
+  for (const e of raw.characterMedia?.edges ?? []) add(e.node, (e.characters ?? []).map((c) => c?.name?.full).filter(Boolean).join(", "));
+  for (const e of raw.staffMedia?.edges ?? []) add(e.node, e.staffRole);
+
+  return {
+    source: "anilist",
+    id: raw.id,
+    name: raw.name.full,
+    nativeName: raw.name.native ?? null,
+    photo: raw.image?.large ?? null,
+    biography: plainText(raw.description).replace(/__|~!|!~/g, ""),
+    knownFor: raw.primaryOccupations?.join(", ") || null,
+    birthday: date(raw.dateOfBirth),
+    deathday: date(raw.dateOfDeath),
+    placeOfBirth: raw.homeTown ?? null,
+    credits: [...byTitle.values()].map(({ title, roles }) => ({ ...title, role: roles.join(", "), episodeCount: null })),
+  };
+}
+
 export async function anime(id) {
   const data = await anilist(
     `query ($id: Int) {
@@ -116,7 +204,9 @@ export async function anime(id) {
         studios(isMain: true) { nodes { name } }
         trailer { id site }
         streamingEpisodes { title thumbnail }
-        characters(sort: [ROLE, RELEVANCE], perPage: 12) { edges { role node { name { full } image { medium } } } }
+        characters(sort: [ROLE, RELEVANCE], perPage: 12) {
+          edges { role node { name { full } image { medium } } voiceActors(language: JAPANESE, sort: [RELEVANCE]) { id name { full } image { medium } } }
+        }
         recommendations(sort: RATING_DESC, perPage: 12) { nodes { mediaRecommendation { ${LIST_FIELDS} isAdult } } }
       }
     }`,
@@ -147,7 +237,16 @@ export async function anime(id) {
       name: named.get(i + 1)?.name ?? `Episode ${i + 1}`,
       still: named.get(i + 1)?.still ?? null,
     })),
-    cast: (raw.characters?.edges ?? []).map((e) => ({ name: e.node.name.full, role: e.role === "MAIN" ? "Main" : "Supporting", photo: e.node.image?.medium ?? null })),
+    // each character with the voice actor who plays them: the actor is the one you can click
+    cast: (raw.characters?.edges ?? []).map((e) => {
+      const actor = e.voiceActors?.[0];
+      return {
+        name: e.node.name.full,
+        role: `${e.role === "MAIN" ? "Main" : "Supporting"}${actor ? ` · voiced by ${actor.name.full}` : ""}`,
+        photo: e.node.image?.medium ?? null,
+        person: actor ? { source: "anilist", id: actor.id } : null,
+      };
+    }),
     similar: (raw.recommendations?.nodes ?? [])
       .map((n) => n.mediaRecommendation)
       .filter((m) => m && !m.isAdult)

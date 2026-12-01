@@ -7,7 +7,11 @@ DOMAIN="gui/$(id -u)"
 WATCH_LABEL="com.movienest.watch"
 API_LABEL="com.movienest.api"
 WEB_LABEL="com.movienest.web"
+NAME_LABEL="com.movienest.name"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 mkdir -p "$LOG_DIR"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
+
+# This Mac's address on the network it is on (Wi-Fi first, then Ethernet)
+lan_ip() { ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null; }

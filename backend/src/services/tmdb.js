@@ -95,12 +95,13 @@ const SORTS = {
   },
 };
 
-/** A page of movies or series, filtered by genre and year and sorted. */
-export async function discover(kind, { genre, year, sort = "popular", page = 1 }) {
+/** A page of movies or series, filtered by genre, year and country of origin, and sorted. */
+export async function discover(kind, { genre, year, country, sort = "popular", page = 1 }) {
   const today = new Date().toISOString().slice(0, 10);
   const params = {
     ...SORTS[kind][sort],
     with_genres: genre,
+    with_origin_country: country,
     page,
     include_adult: false,
     ...(kind === "movie"
@@ -108,6 +109,12 @@ export async function discover(kind, { genre, year, sort = "popular", page = 1 }
       : { first_air_date_year: year, "first_air_date.lte": today }),
   };
   return list(`/discover/${kind}`, kind, params);
+}
+
+/** Every country TMDB knows, by English name: for the "Country" filter. */
+export async function countryList() {
+  const data = await tmdb("/configuration/countries");
+  return data.map((c) => ({ id: c.iso_3166_1, name: c.english_name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function genreList(kind) {
@@ -123,7 +130,7 @@ function trailerOf(videos) {
 }
 
 function castOf(credits) {
-  return (credits?.cast ?? []).slice(0, 12).map((c) => ({ name: c.name, role: c.character || "", photo: image(c.profile_path, "w185") }));
+  return (credits?.cast ?? []).slice(0, 12).map((c) => ({ person: { source: "tmdb", id: c.id }, name: c.name, role: c.character || "", photo: image(c.profile_path, "w185") }));
 }
 
 function providersOf(raw) {
@@ -178,6 +185,55 @@ export async function series(id) {
     trailer: trailerOf(raw.videos),
     providers: providersOf(raw["watch/providers"]),
     similar: await recommendations(raw.recommendations, "tv"),
+  };
+}
+
+/** An actor's (or director's) page: who they are and everything they're in, most popular first. */
+export async function person(id) {
+  const raw = await tmdb(`/person/${id}`, { append_to_response: "combined_credits" });
+  const genres = await genreNames();
+  const acting = raw.known_for_department === "Acting";
+  const entries = [
+    ...(raw.combined_credits?.cast ?? []).map((c) => ({ c, role: c.character || "" })),
+    // a director or writer is known for their crew work: list it too
+    ...(acting ? [] : (raw.combined_credits?.crew ?? []).map((c) => ({ c, role: c.job || "" }))),
+  ].filter(({ c }) => (c.media_type === "movie" || c.media_type === "tv") && !c.adult);
+
+  const byTitle = new Map();
+  for (const { c, role } of entries) {
+    const key = `${c.media_type}-${c.id}`;
+    const seen = byTitle.get(key);
+    if (seen) {
+      if (role && !seen.roles.includes(role)) seen.roles.push(role);
+      continue;
+    }
+    byTitle.set(key, {
+      title: toTitle(c, c.media_type, genres),
+      roles: role ? [role] : [],
+      // how widely it was rated: what they're known for, not what's in the news this week
+      votes: c.vote_count ?? 0,
+      // a talk show, the news, or playing themselves: last
+      cameo: /^(self|himself|herself|themselves)\b/i.test(role) || (c.genre_ids ?? []).some((g) => g === 10767 || g === 10763),
+      episodes: c.episode_count ?? null,
+    });
+  }
+  const credits = [...byTitle.values()]
+    .sort((a, b) => a.cameo - b.cameo || b.votes - a.votes)
+    .slice(0, 150)
+    .map(({ title, roles, episodes }) => ({ ...title, role: roles.join(", "), episodeCount: episodes }));
+  // the "known for" row: the most rated of their real roles
+
+  return {
+    source: "tmdb",
+    id: raw.id,
+    name: raw.name,
+    photo: image(raw.profile_path, "h632"),
+    biography: raw.biography || "",
+    knownFor: raw.known_for_department || null,
+    birthday: raw.birthday || null,
+    deathday: raw.deathday || null,
+    placeOfBirth: raw.place_of_birth || null,
+    credits,
   };
 }
 

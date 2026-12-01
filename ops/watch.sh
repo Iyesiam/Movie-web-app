@@ -1,8 +1,8 @@
 #!/bin/bash
-# Run by launchd every minute and whenever the network changes: MovieNest runs
-# while this Mac is on the home Wi-Fi (its router's MAC is HOME_ROUTER_MAC in
-# backend/.env) and stops when it leaves. MySQL is started at home but never
-# stopped (other projects use it).
+# Run by launchd every minute and whenever the network changes. MovieNest runs
+# wherever this Mac is (for its owner, on this Mac); other devices get in only
+# while it is on the home Wi-Fi (its router's MAC is HOME_ROUTER_MAC in
+# backend/.env), and only then is movienest.local announced.
 source "$(dirname "$0")/common.sh"
 
 home_mac="${MOVIENEST_TEST_HOME_MAC:-$(grep -E '^HOME_ROUTER_MAC=' "$APP_DIR/backend/.env" | cut -d= -f2- | tr 'A-Z' 'a-z' | tr -d '[:space:]')}"
@@ -17,22 +17,26 @@ pad() { echo "$1" | awk -F: '{for(i=1;i<=NF;i++) printf "%s%02s", (i>1?":":""), 
 
 running() { launchctl print "$DOMAIN/$1" >/dev/null 2>&1; }
 
+# The API and the website run everywhere: this Mac can always use them, and they
+# refuse other devices unless this Mac is at home (backend homeOnly, frontend server.mjs)
+for label in "$API_LABEL" "$WEB_LABEL"; do
+  running "$label" || { log "starting $label"; launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"; }
+done
+if ! mysqladmin ping >/dev/null 2>&1; then
+  log "starting MySQL"
+  mysql.server start >/dev/null 2>&1
+fi
+
+# The movienest.local name is announced only on the home Wi-Fi
 if [ -n "$home_mac" ] && [ -n "$current" ] && [ "$(pad "$current")" = "$(pad "$home_mac")" ]; then
-  if ! mysqladmin ping >/dev/null 2>&1; then
-    log "home Wi-Fi: starting MySQL"
-    mysql.server start >/dev/null 2>&1
+  if ! running "$NAME_LABEL"; then
+    log "home Wi-Fi: announcing movienest.local"
+    launchctl bootstrap "$DOMAIN" "$AGENTS/$NAME_LABEL.plist"
+  elif [ "$(cat "$LOG_DIR/name.ip" 2>/dev/null)" != "$(lan_ip)" ]; then
+    log "home Wi-Fi: this Mac's address changed, announcing it again"
+    launchctl kickstart -k "$DOMAIN/$NAME_LABEL"
   fi
-  for label in "$API_LABEL" "$WEB_LABEL"; do
-    if ! running "$label"; then
-      log "home Wi-Fi: starting $label"
-      launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"
-    fi
-  done
-else
-  for label in "$API_LABEL" "$WEB_LABEL"; do
-    if running "$label"; then
-      log "not on the home Wi-Fi (router ${current:-none}): stopping $label"
-      launchctl bootout "$DOMAIN/$label"
-    fi
-  done
+elif running "$NAME_LABEL"; then
+  log "not on the home Wi-Fi (router ${current:-none}): no longer announcing movienest.local"
+  launchctl bootout "$DOMAIN/$NAME_LABEL"
 fi

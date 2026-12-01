@@ -1,9 +1,18 @@
 import * as tmdb from "../services/tmdb.js";
 import * as anilist from "../services/anilist.js";
+import { releases } from "../services/releases.js";
 import { HttpError } from "../utils/http.js";
 import * as v from "../utils/validate.js";
 
 const SORTS = ["popular", "rating", "newest"];
+
+/** Two capital letters (KR, JP, US), or nothing. */
+function countryOf(value) {
+  if (value === undefined || value === "") return undefined;
+  const code = String(value).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) throw new HttpError(400, "Country must be a two-letter code such as KR");
+  return code;
+}
 
 function browseQuery(query, { genreIsName = false } = {}) {
   const sort = SORTS.includes(query.sort) ? query.sort : "popular";
@@ -12,6 +21,7 @@ function browseQuery(query, { genreIsName = false } = {}) {
     sort,
     page: v.int(query.page, "Page", { max: 500, fallback: 1 }),
     year: v.int(query.year, "Year", { min: 1900, max: thisYear + 1, fallback: undefined }),
+    country: countryOf(query.country),
     genre: genreIsName ? (query.genre ? v.text(query.genre, "Genre", { max: 40 }) : undefined) : v.int(query.genre, "Genre", { fallback: undefined }),
   };
 }
@@ -47,18 +57,24 @@ export async function home(req, res) {
 }
 
 export async function browseMovies(req, res) {
-  const [page, genres] = await Promise.all([tmdb.discover("movie", browseQuery(req.query)), tmdb.genreList("movie")]);
-  res.json({ ...page, genres });
+  const [page, genres, countries] = await Promise.all([tmdb.discover("movie", browseQuery(req.query)), tmdb.genreList("movie"), tmdb.countryList()]);
+  res.json({ ...page, genres, countries });
 }
 
 export async function browseSeries(req, res) {
-  const [page, genres] = await Promise.all([tmdb.discover("tv", browseQuery(req.query)), tmdb.genreList("tv")]);
-  res.json({ ...page, genres });
+  const [page, genres, countries] = await Promise.all([tmdb.discover("tv", browseQuery(req.query)), tmdb.genreList("tv"), tmdb.countryList()]);
+  res.json({ ...page, genres, countries });
 }
 
 export async function browseAnime(req, res) {
   const [page, genres] = await Promise.all([anilist.browse(browseQuery(req.query, { genreIsName: true })), anilist.genreList()]);
-  res.json({ ...page, genres });
+  res.json({ ...page, genres, countries: anilist.ANIME_COUNTRIES });
+}
+
+/** What came out today, yesterday or this week; guests see it without "from your list". */
+export async function newReleases(req, res) {
+  const userId = req.user.role === "guest" ? null : req.user.id;
+  res.json(await releases(userId, req.query.range || "today", { country: countryOf(req.query.country) }));
 }
 
 /** One search box for all three: movies and series from TMDB, anime from AniList. */
@@ -89,6 +105,14 @@ export async function series(req, res) {
 
 export async function season(req, res) {
   res.json(await tmdb.season(v.int(req.params.id, "Series"), v.int(req.params.season, "Season", { min: 0, max: 500 })));
+}
+
+export async function person(req, res) {
+  res.json(await tmdb.person(v.int(req.params.id, "Person")));
+}
+
+export async function staff(req, res) {
+  res.json(await anilist.staff(v.int(req.params.id, "Person")));
 }
 
 export async function anime(req, res) {

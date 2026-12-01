@@ -36,13 +36,15 @@ PLIST
 # The API and the website: kept running while loaded (the watcher loads and unloads them)
 plist "$API_LABEL" run-api.sh "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
 plist "$WEB_LABEL" run-web.sh "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
+# The movienest.local name: kept announced while loaded (the watcher loads it at home)
+plist "$NAME_LABEL" run-name.sh "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
 # The watcher: at login, every minute, and when the network changes
 plist "$WATCH_LABEL" watch.sh "  <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>60</integer>
   <key>WatchPaths</key><array><string>/Library/Preferences/SystemConfiguration</string></array>"
 
 # Anything started by hand earlier (npm run dev / npm start) makes way
-for port in 5080 3020; do
+for port in 5080 3020 80; do
   pid="$(lsof -tiTCP:$port -sTCP:LISTEN 2>/dev/null || true)"
   [ -n "$pid" ] && kill $pid && echo "stopped what was running on port $port"
 done
@@ -51,5 +53,6 @@ sleep 1
 launchctl bootout "$DOMAIN/$WATCH_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$API_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$WEB_LABEL" 2>/dev/null || true
+launchctl bootout "$DOMAIN/$NAME_LABEL" 2>/dev/null || true
 launchctl bootstrap "$DOMAIN" "$AGENTS/$WATCH_LABEL.plist"
-echo "Installed. MovieNest now runs by itself on the home Wi-Fi. Logs: $LOG_DIR"
+echo "Installed. MovieNest runs by itself: on this Mac anywhere, for the household at http://movienest.local on the home Wi-Fi. Logs: $LOG_DIR"

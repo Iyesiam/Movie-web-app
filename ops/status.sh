@@ -1,7 +1,7 @@
 #!/bin/bash
 # What is running, and what the watcher did last.
 source "$(dirname "$0")/common.sh"
-for label in "$WATCH_LABEL" "$API_LABEL" "$WEB_LABEL"; do
+for label in "$WATCH_LABEL" "$API_LABEL" "$WEB_LABEL" "$NAME_LABEL"; do
   if launchctl print "$DOMAIN/$label" >/dev/null 2>&1; then
     pid="$(launchctl print "$DOMAIN/$label" | awk '/^\tpid =/{print $3}')"
     echo "$label: loaded${pid:+, running (pid $pid)}"

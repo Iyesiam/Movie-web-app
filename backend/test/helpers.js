@@ -25,8 +25,32 @@ const animeRow = (id, title, extra = {}) => ({
   status: "FINISHED", nextAiringEpisode: null, ...extra,
 });
 
+/** Today in this computer's time zone, as TMDB writes dates. */
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** What the fake TMDB answers, by path. `requests` records every call. */
 function tmdbAnswer(path, url) {
+  if (path === "/person/287") {
+    return {
+      id: 287, name: "Brad Pitt", profile_path: "/brad.jpg", biography: "An actor.", known_for_department: "Acting", birthday: "1963-12-18", place_of_birth: "Oklahoma",
+      combined_credits: {
+        cast: [
+          { ...movieRow(550, "Fight Club"), media_type: "movie", character: "Tyler", vote_count: 30000 },
+          { ...tvRow(70, "Late Show"), media_type: "tv", character: "Self", vote_count: 90000, genre_ids: [10767] },
+          { ...tvRow(71, "Friends"), media_type: "tv", character: "Will", vote_count: 8000, episode_count: 1 },
+          { ...tvRow(71, "Friends"), media_type: "tv", character: "Will (again)", vote_count: 8000 },
+          { ...movieRow(72, "Adult Film"), media_type: "movie", adult: true, character: "x" },
+        ],
+        crew: [{ ...movieRow(73, "Produced Film"), media_type: "movie", job: "Producer", vote_count: 99999 }],
+      },
+    };
+  }
+  if (path === "/configuration/countries") return [{ iso_3166_1: "US", english_name: "United States of America" }, { iso_3166_1: "KR", english_name: "South Korea" }];
+  // a series with an episode out today, found through "air_date" today
+  if (path === "/tv/6") return { ...tvRow(6, "Discovered Show"), last_episode_to_air: { air_date: today(), season_number: 2, episode_number: 5, name: "Out Today", still_path: "/e.jpg" } };
   if (path === "/genre/movie/list") return { genres: [{ id: 28, name: "Action" }, { id: 35, name: "Comedy" }] };
   if (path === "/genre/tv/list") return { genres: [{ id: 18, name: "Drama" }] };
   if (path === "/trending/all/week") return page([{ ...movieRow(1, "Trend Movie"), media_type: "movie" }, { ...tvRow(2, "Trend Show"), media_type: "tv" }, { id: 9, media_type: "person", name: "Someone" }]);
@@ -38,7 +62,7 @@ function tmdbAnswer(path, url) {
   if (path === "/movie/550") {
     return {
       ...movieRow(550, "Fight Club"), genres: [{ id: 18, name: "Drama" }], tagline: "Mischief.", runtime: 139, vote_count: 30000,
-      credits: { cast: [{ name: "Brad Pitt", character: "Tyler", profile_path: "/brad.jpg" }], crew: [{ job: "Director", name: "David Fincher" }] },
+      credits: { cast: [{ id: 287, name: "Brad Pitt", character: "Tyler", profile_path: "/brad.jpg" }], crew: [{ job: "Director", name: "David Fincher" }] },
       videos: { results: [{ site: "YouTube", type: "Teaser", key: "teaser1" }, { site: "YouTube", type: "Trailer", official: true, key: "trailer1", name: "Official Trailer" }] },
       recommendations: { results: [movieRow(13, "Se7en")] },
       "watch/providers": { results: { RW: { link: "https://tmdb.test/watch", flatrate: [{ provider_name: "Netflix", logo_path: "/n.png" }] } } },
@@ -47,6 +71,8 @@ function tmdbAnswer(path, url) {
   if (path === "/tv/1399") {
     return {
       ...tvRow(1399, "Game of Thrones"), genres: [{ id: 18, name: "Drama" }], status: "Ended", number_of_seasons: 1, number_of_episodes: 10,
+      // dated today but not yet aired in its own country: TMDB still calls it "next"
+      next_episode_to_air: { air_date: today(), season_number: 1, episode_number: 10, name: "Fire and Blood" },
       seasons: [{ season_number: 0, name: "Specials", episode_count: 3 }, { season_number: 1, name: "Season 1", episode_count: 10, air_date: "2011-04-17" }],
       created_by: [{ name: "D. B. Weiss" }], credits: { cast: [] }, videos: { results: [] }, recommendations: { results: [] }, "watch/providers": { results: {} },
     };
@@ -58,6 +84,34 @@ function tmdbAnswer(path, url) {
 }
 
 function animeAnswer(query, variables) {
+  if (query.includes("Staff(id:")) {
+    if (variables.id === 404) return { Staff: null };
+    return {
+      Staff: {
+        id: 95075, name: { full: "Mayumi Tanaka", native: "田中真弓" }, image: { large: "https://img.test/mt.jpg" }, description: "A __voice__ actor.<br>From Tokyo.",
+        primaryOccupations: ["Voice Actor"], homeTown: "Tokyo", dateOfBirth: { year: 1955, month: 1, day: 15 }, dateOfDeath: {},
+        characterMedia: { edges: [
+          { characterRole: "MAIN", characters: [{ name: { full: "Luffy" } }], node: { ...animeRow(21, "One Piece"), isAdult: false, type: "ANIME" } },
+          { characterRole: "SUPPORTING", characters: [{ name: { full: "Kuririn" } }], node: { ...animeRow(50, "Dragon Ball"), isAdult: false, type: "ANIME" } },
+          { characterRole: "MAIN", characters: [{ name: { full: "X" } }], node: { ...animeRow(51, "A Manga"), isAdult: false, type: "MANGA" } },
+        ] },
+        staffMedia: { edges: [{ staffRole: "Theme Song", node: { ...animeRow(21, "One Piece"), isAdult: false, type: "ANIME" } }] },
+      },
+    };
+  }
+  if (query.includes("airingSchedules")) {
+    const at = variables.from + 3600;
+    return {
+      Page: {
+        airingSchedules: [
+          { episode: 9, airingAt: at, media: { ...animeRow(40, "Airing Today"), isAdult: false, countryOfOrigin: "JP", popularity: 500 } },
+          { episode: 8, airingAt: at - 60, media: { ...animeRow(40, "Airing Today"), isAdult: false, countryOfOrigin: "JP", popularity: 500 } },
+          { episode: 3, airingAt: at, media: { ...animeRow(41, "Korean Toon"), isAdult: false, countryOfOrigin: "KR", popularity: 100 } },
+          { episode: 1, airingAt: at, media: { ...animeRow(42, "Adult Only"), isAdult: true, countryOfOrigin: "JP", popularity: 900 } },
+        ],
+      },
+    };
+  }
   if (query.includes("GenreCollection")) return { GenreCollection: ["Action", "Hentai", "Romance"] };
   if (query.includes("Media(id:")) {
     if (variables.id === 404) return { Media: null };
@@ -66,7 +120,7 @@ function animeAnswer(query, variables) {
         ...animeRow(21, "One Piece", { status: "RELEASING", episodes: null, nextAiringEpisode: { episode: 5, airingAt: 1_900_000_000 } }),
         isAdult: false, duration: 24, season: "FALL", studios: { nodes: [{ name: "Toei" }] }, trailer: { id: "op-trailer", site: "youtube" },
         streamingEpisodes: [{ title: "Episode 2 - The Great Swordsman", thumbnail: "https://img.test/e2.jpg" }],
-        characters: { edges: [{ role: "MAIN", node: { name: { full: "Luffy" }, image: { medium: "https://img.test/luffy.jpg" } } }] },
+        characters: { edges: [{ role: "MAIN", node: { name: { full: "Luffy" }, image: { medium: "https://img.test/luffy.jpg" } }, voiceActors: [{ id: 95075, name: { full: "Mayumi Tanaka" } }] }] },
         recommendations: { nodes: [{ mediaRecommendation: { ...animeRow(30, "Naruto"), isAdult: false } }, { mediaRecommendation: { ...animeRow(31, "Adult"), isAdult: true } }] },
       },
     };
@@ -95,7 +149,7 @@ async function startFakeSources() {
     if (url.pathname === "/anilist") {
       const { query, variables } = JSON.parse(body);
       const data = animeAnswer(query, variables ?? {});
-      return data.Media === null ? send(404, { data: { Media: null }, errors: [{ status: 404 }] }) : send(200, { data });
+      return data.Media === null || data.Staff === null ? send(404, { data, errors: [{ status: 404 }] }) : send(200, { data });
     }
     send(404, {});
   });

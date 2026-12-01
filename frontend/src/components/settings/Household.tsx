@@ -123,27 +123,28 @@ export function Household() {
                 </Badge>
               )}
             </div>
-            {h.address ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <code className="rounded-xl bg-surface px-3 py-2 text-lg font-semibold tracking-tight text-ink">{h.address}</code>
-                <Button
-                  icon={copied ? Check : Copy}
-                  variant="secondary"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(h.address!).then(() => {
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
-                    });
-                  }}
-                >
-                  {copied ? "Copied" : "Copy"}
-                </Button>
-              </div>
-            ) : (
-              <p className="mt-2 text-sm text-muted">This computer isn&rsquo;t connected to a network right now.</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <code className="rounded-xl bg-surface px-3 py-2 text-lg font-semibold tracking-tight text-ink">{h.name}</code>
+              <Button
+                icon={copied ? Check : Copy}
+                variant="secondary"
+                onClick={() => {
+                  navigator.clipboard?.writeText(h.name).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  });
+                }}
+              >
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            {h.address && (
+              <p className="mt-2 text-xs text-muted">
+                A TV or an older phone that doesn&rsquo;t open it: use <code className="font-semibold text-ink-2">{h.address}</code>
+              </p>
             )}
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              Type it into the browser on another device connected to the home Wi-Fi. It only works while this computer is on and at home.
+              Type it into the browser on any device on the home Wi-Fi, then add it to the home screen or bookmarks. It works while this computer is on and at home; on this computer, wherever you are.
             </p>
           </div>
 

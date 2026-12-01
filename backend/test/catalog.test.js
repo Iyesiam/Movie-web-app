@@ -107,3 +107,29 @@ test("an anime: episodes out so far, names where known, no adult recommendations
   assert.deepEqual(a.similar.map((t) => t.title), ["Naruto"]);
   assert.equal((await get("/catalog/anime/404")).status, 404);
 });
+
+test("an actor's page: known roles first, cameos last, one row per title, nothing adult", async () => {
+  const film = await get("/catalog/movie/550");
+  assert.deepEqual(film.body.cast[0].person, { source: "tmdb", id: 287 }, "the cast can be clicked");
+  const res = await get("/catalog/person/287");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.name, "Brad Pitt");
+  assert.equal(res.body.photo, "https://img.tmdb.test/h632/brad.jpg");
+  assert.deepEqual(
+    res.body.credits.map((c) => [c.title, c.role]),
+    [["Fight Club", "Tyler"], ["Friends", "Will, Will (again)"], ["Late Show", "Self"]],
+    "an actor's crew jobs are left out; the talk show goes last",
+  );
+  assert.equal((await get("/catalog/person/abc")).status, 400);
+});
+
+test("a voice actor's page from an anime's characters", async () => {
+  const op = await get("/catalog/anime/21");
+  assert.deepEqual(op.body.cast[0], { name: "Luffy", role: "Main · voiced by Mayumi Tanaka", photo: "https://img.test/luffy.jpg", person: { source: "anilist", id: 95075 } });
+  const res = await get("/catalog/staff/95075");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.biography, "A voice actor.\nFrom Tokyo.");
+  assert.equal(res.body.birthday, "1955-01-15");
+  assert.deepEqual(res.body.credits.map((c) => [c.title, c.role]), [["One Piece", "Luffy, Theme Song"], ["Dragon Ball", "Kuririn"]], "anime only, one row each");
+  assert.equal((await get("/catalog/staff/404")).status, 404);
+});

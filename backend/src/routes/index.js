@@ -2,6 +2,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { env } from "../config/env.js";
 import { pingDb } from "../db/pool.js";
+import { onHomeNetwork } from "../services/network.js";
 import { authenticate, noGuests, ownerOnly } from "../middleware/authMiddleware.js";
 import { asyncHandler as h } from "../utils/http.js";
 import * as auth from "../controllers/authController.js";
@@ -9,10 +10,16 @@ import * as catalog from "../controllers/catalogController.js";
 import * as library from "../controllers/libraryController.js";
 import * as household from "../controllers/householdController.js";
 
-export const healthRoutes = Router().get(
-  "/",
-  h(async (req, res) => res.json({ ok: true, database: await pingDb() })),
-);
+export const healthRoutes = Router()
+  .get(
+    "/",
+    h(async (req, res) => res.json({ ok: true, database: await pingDb() })),
+  )
+  // For the website's front server: is this computer on the home Wi-Fi right now?
+  .get(
+    "/network",
+    h(async (req, res) => res.json({ home: await onHomeNetwork() })),
+  );
 
 const authLimit = rateLimit({
   windowMs: 15 * 60_000,
@@ -37,13 +44,16 @@ export const catalogRoutes = Router()
   .use(authenticate)
   .get("/home", h(catalog.home))
   .get("/search", h(catalog.search))
+  .get("/new", h(catalog.newReleases))
   .get("/movies", h(catalog.browseMovies))
   .get("/series", h(catalog.browseSeries))
   .get("/anime", h(catalog.browseAnime))
   .get("/movie/:id", h(catalog.movie))
   .get("/tv/:id", h(catalog.series))
   .get("/tv/:id/season/:season", h(catalog.season))
-  .get("/anime/:id", h(catalog.anime));
+  .get("/anime/:id", h(catalog.anime))
+  .get("/person/:id", h(catalog.person))
+  .get("/staff/:id", h(catalog.staff));
 
 export const libraryRoutes = Router()
   .use(authenticate)

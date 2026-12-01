@@ -18,7 +18,33 @@ export type Title = {
   color?: string | null;
 };
 
-export type Person = { name: string; role: string; photo: string | null };
+export type PersonRef = { source: "tmdb" | "anilist"; id: number };
+export type Person = { name: string; role: string; photo: string | null; person?: PersonRef | null };
+export type Credit = Title & { role: string; episodeCount: number | null };
+export type PersonDetails = {
+  source: "tmdb" | "anilist";
+  id: number;
+  name: string;
+  nativeName?: string | null;
+  photo: string | null;
+  biography: string;
+  knownFor: string | null;
+  birthday: string | null;
+  deathday: string | null;
+  placeOfBirth: string | null;
+  credits: Credit[];
+};
+export type NewEpisode = { season: number | null; number: number; name: string | null; still: string | null; date: string };
+export type NewTitle = Title & { episode?: NewEpisode };
+export type NewReleases = {
+  range: { name: "today" | "yesterday" | "week"; from: string; to: string };
+  tmdbConfigured: boolean;
+  following: NewTitle[];
+  series: NewTitle[];
+  anime: NewTitle[];
+  movies: NewTitle[];
+};
+export type Country = { id: string; name: string };
 export type Trailer = { key: string; name: string } | null;
 export type Provider = { name: string; logo: string | null };
 export type Providers = { region: string; link: string | null; stream: Provider[]; rent: Provider[]; buy: Provider[] } | null;
@@ -72,7 +98,7 @@ export type AnimeDetails = Title & {
 export type Row = { key: string; title: string; href: string | null; items: Title[] };
 export type Home = { tmdbConfigured: boolean; hero: Title[]; rows: Row[] };
 export type Genre = { id: number | string; name: string };
-export type BrowsePage = { items: Title[]; page: number; pages: number; genres: Genre[] };
+export type BrowsePage = { items: Title[]; page: number; pages: number; genres: Genre[]; countries: { id: string; name: string }[] };
 export type SearchResult = { query: string; tmdbConfigured: boolean; movies: Title[]; series: Title[]; anime: Title[] };
 
 export type SavedTitle = Pick<Title, "kind" | "id" | "title" | "poster" | "backdrop"> & { year?: number | null; rating?: number | null; addedAt?: string };
@@ -92,5 +118,5 @@ export type Stats = {
 export type Role = "owner" | "member" | "guest";
 export type User = { id: number; email: string | null; fullName: string; role: Role };
 export type Member = { id: number; fullName: string; email: string; createdAt: string; lastSignInAt: string | null };
-export type Household = { members: Member[]; guestAccess: boolean; selfSignup: { on: boolean; hint: string | null }; address: string | null; homeNetwork: { configured: boolean; onHomeNow: boolean } };
+export type Household = { members: Member[]; guestAccess: boolean; selfSignup: { on: boolean; hint: string | null }; name: string; address: string | null; homeNetwork: { configured: boolean; onHomeNow: boolean } };
 export type AuthStatus = { needsSetup: boolean; tmdbConfigured: boolean; guestAccess: boolean; selfSignup: boolean; joinHint: string | null; onThisComputer: boolean };

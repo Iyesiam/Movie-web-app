@@ -136,11 +136,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="ml-auto rounded-full md:hidden">
             <IconCircle icon={Search} size="xl" />
           </button>
-          {user.role !== "guest" && (
-            <Link href="/dashboard" aria-label="Dashboard" className="rounded-full lg:hidden">
-              <IconCircle icon={NAV[5].icon} size="xl" tone={active === "/dashboard" ? "ink" : "subtle"} />
-            </Link>
-          )}
+          {/* phones: My list and Dashboard live up here, the tab bar has the rest */}
+          {user.role !== "guest" &&
+            NAV.filter((n) => !n.tab).map((item) => (
+              <Link key={item.href} href={item.href} aria-label={item.label} className="rounded-full lg:hidden">
+                <IconCircle icon={item.icon} size="xl" tone={active === item.href ? "ink" : "subtle"} />
+              </Link>
+            ))}
           <AccountMenu />
         </div>
         {searching && (

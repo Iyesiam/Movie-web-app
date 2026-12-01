@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { CalendarDays, Clock, ExternalLink, Film, Play, Star, UserRound, X } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, ChevronRight, Clock, ExternalLink, Film, Play, Star, UserRound, X } from "lucide-react";
 import type { Person, Providers, Title, Trailer } from "@/lib/types";
 import { KIND_LABEL } from "@/lib/titles";
 import { Badge } from "@/components/ui/Chip";
@@ -118,21 +119,36 @@ export function Card({ icon, title, children, className }: { icon: typeof Clock;
   );
 }
 
+/** The people in a title: an actor (or an anime character's voice actor) opens their page and filmography. */
 export function CastList({ cast }: { cast: Person[] }) {
   if (cast.length === 0) return <p className="text-sm text-muted">No cast listed yet.</p>;
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {cast.map((p) => (
-        <li key={`${p.name}-${p.role}`} className="flex items-center gap-3">
-          <span className="relative size-12 shrink-0 overflow-hidden rounded-full bg-subtle">
-            {p.photo ? <Image src={p.photo} alt="" fill sizes="48px" className="object-cover" /> : <UserRound className="m-auto mt-3.5 size-5 text-faint" />}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
-            <span className="block truncate text-xs text-muted">{p.role}</span>
-          </span>
-        </li>
-      ))}
+    <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 xl:grid-cols-3">
+      {cast.map((p) => {
+        const inner = (
+          <>
+            <span className="relative size-12 shrink-0 overflow-hidden rounded-full bg-subtle">
+              {p.photo ? <Image src={p.photo} alt="" fill sizes="48px" className="object-cover" /> : <UserRound className="m-auto mt-3.5 size-5 text-faint" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
+              <span className="block truncate text-xs text-muted">{p.role}</span>
+            </span>
+            {p.person && <IconCircle icon={ChevronRight} size="sm" className="opacity-0 transition-opacity group-hover:opacity-100" />}
+          </>
+        );
+        return (
+          <li key={`${p.name}-${p.role}`}>
+            {p.person ? (
+              <Link href={`/people/${p.person.source}/${p.person.id}`} className="group flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-subtle">
+                {inner}
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3 p-2">{inner}</div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

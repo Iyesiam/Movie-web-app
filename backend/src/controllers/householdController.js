@@ -11,11 +11,14 @@ import * as v from "../utils/validate.js";
 /** Everything the owner's Household card shows. */
 export async function overview(req, res) {
   const ip = lanAddress();
+  const port = env.webPort === 80 ? "" : `:${env.webPort}`;
   res.json({
+    // the name to type, and the number address for devices that don't know .local names
+    name: `http://${env.localName}.local${port}`,
     members: await listMembers(),
     guestAccess: await guestAccessOn(),
     selfSignup: { on: Boolean(await getSetting("join_code_hash")), hint: await getSetting("join_code_hint") },
-    address: ip ? `http://${ip}:${env.webPort}` : null,
+    address: ip ? `http://${ip}${port}` : null,
     homeNetwork: { configured: Boolean(env.homeRouterMac), onHomeNow: await onHomeNetwork() },
   });
 }
