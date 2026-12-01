@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { LogIn, UserPlus, UserRound } from "lucide-react";
+import { Lock, LogIn, Mail, UserPlus, UserRound } from "lucide-react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { AuthStatus } from "@/lib/types";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
@@ -51,9 +51,9 @@ function LoginForm({ status }: { status: AuthStatus | null }) {
   return (
     <div className="space-y-5">
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <Field icon={Mail} label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <div>
-          <Field label="Password" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <Field icon={Lock} label="Password" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <div className="mt-1.5 flex justify-end">
             <Link href="/reset-password" className="text-xs font-medium text-muted hover:text-brand">
               Forgot password?

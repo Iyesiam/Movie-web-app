@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { LogOut, Search, Settings, UserRound, X } from "lucide-react";
+import { LogOut, Search, Settings, UserRound } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { NAV, activeHref } from "@/lib/nav";
 import { IconCircle } from "@/components/ui/IconCircle";
+import { SearchInput } from "@/components/ui/Field";
 import { Logo } from "./Logo";
 import { useSession } from "./AuthProvider";
 
@@ -15,6 +16,15 @@ function SearchBox({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?
   const params = useSearchParams();
   const pathname = usePathname();
   const [q, setQ] = useState(pathname === "/search" ? (params.get("q") ?? "") : "");
+
+  // On the results page, the results follow the typing (after a short pause), as on the gallery
+  useEffect(() => {
+    if (pathname !== "/search") return;
+    const text = q.trim();
+    if (!text || text === (params.get("q") ?? "")) return;
+    const timer = setTimeout(() => router.replace(`/search?q=${encodeURIComponent(text)}`, { scroll: false }), 350);
+    return () => clearTimeout(timer);
+  }, [q, pathname, params, router]);
 
   return (
     <form
@@ -25,22 +35,9 @@ function SearchBox({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?
         router.push(`/search?q=${encodeURIComponent(q.trim())}`);
         onDone?.();
       }}
-      className="flex h-11 w-full items-center gap-1 rounded-full bg-subtle pr-2 pl-1.5 focus-within:ring-2 focus-within:ring-brand"
+      className="w-full"
     >
-      <IconCircle icon={Search} size="md" tone="surface" />
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        autoFocus={autoFocus}
-        placeholder="Search movies, series, anime"
-        aria-label="Search movies, series and anime"
-        className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-sm text-ink outline-none placeholder:text-faint"
-      />
-      {q && (
-        <button type="button" onClick={() => setQ("")} aria-label="Clear the search" className="rounded-full">
-          <IconCircle icon={X} size="sm" />
-        </button>
-      )}
+      <SearchInput value={q} onChange={setQ} placeholder="Search movies, series, anime" label="Search movies, series and anime" autoFocus={autoFocus} size="lg" />
     </form>
   );
 }

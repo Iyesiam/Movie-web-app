@@ -57,6 +57,8 @@
   --animate-pop: pop 0.16s ease-out;
   --animate-fade: fade 0.2s ease-out;
   --animate-rise: rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  /* a dropdown opening below its button */
+  --animate-drop: drop 0.18s ease-out;
 
   @keyframes pop {
     from { opacity: 0; transform: translateY(8px) scale(0.98); }
@@ -65,6 +67,10 @@
   @keyframes fade {
     from { opacity: 0; }
     to { opacity: 1; }
+  }
+  @keyframes drop {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
   }
   @keyframes rise {
     from { opacity: 0; transform: translateY(10px); }

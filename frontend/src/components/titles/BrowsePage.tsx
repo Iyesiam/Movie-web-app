@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, ChevronDown, Flame, Plus, Shapes, Star, Tag } from "lucide-react";
+import { CalendarClock, Flame, Plus, Shapes, Star, Tag, X } from "lucide-react";
 import { api, errorMessage, query } from "@/lib/api";
 import type { BrowsePage as Page, Kind, Title } from "@/lib/types";
 import { KIND_PLURAL } from "@/lib/titles";
 import { Chip } from "@/components/ui/Chip";
+import { SearchSelect } from "@/components/ui/SearchSelect";
 import { Button } from "@/components/ui/Button";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { GridSkeleton } from "@/components/ui/Skeleton";
@@ -102,20 +103,26 @@ export function BrowsePage({ kind, intro }: { kind: Kind; intro: string }) {
                 {s.label}
               </Chip>
             ))}
-            <label className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-surface pr-8 pl-1.5 text-sm font-medium text-ink-2 shadow-card">
-              <IconCircle icon={CalendarClock} size="sm" tone={year ? "brand" : "subtle"} />
-              <span className="sr-only">Year</span>
-              <select value={year} onChange={(e) => set({ year: e.target.value })} className="appearance-none bg-transparent outline-none">
-                <option value="">Any year</option>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 size-3.5 text-muted" aria-hidden />
-            </label>
+            <SearchSelect
+              options={[{ value: "", label: "Any year" }, ...years.map((y) => ({ value: String(y), label: String(y) }))]}
+              value={year}
+              onChange={(y) => set({ year: y })}
+              label="Year"
+              icon={CalendarClock}
+              pill
+              className="w-40"
+            />
             {meta && <CountrySelect countries={meta.countries} value={country} onChange={(c) => set({ country: c })} />}
+            {(sort !== "popular" || genre || year || country) && (
+              <button
+                type="button"
+                onClick={() => set({ sort: "popular", genre: "", year: "", country: "" })}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full pr-3.5 pl-1.5 text-sm font-medium text-muted transition-colors hover:bg-subtle hover:text-ink"
+              >
+                <IconCircle icon={X} size="sm" />
+                Clear filters
+              </button>
+            )}
           </div>
 
           {meta && meta.genres.length > 0 && (

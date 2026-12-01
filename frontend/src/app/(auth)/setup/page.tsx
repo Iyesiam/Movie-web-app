@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Laptop, Sparkles } from "lucide-react";
+import { Laptop, Lock, Mail, Sparkles, UserRound } from "lucide-react";
 import type { AuthStatus } from "@/lib/types";
 import { IconCircle } from "@/components/ui/IconCircle";
 import { api, errorMessage } from "@/lib/api";
@@ -49,9 +49,9 @@ export default function SetupPage() {
   return (
     <AuthCard title="Set up MovieNest" subtitle="This is your own movie room. Make your account; nobody else can sign up after you.">
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Your name" autoComplete="name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
-        <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <Field
+        <Field icon={UserRound} label="Your name" autoComplete="name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+        <Field icon={Mail} label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <Field icon={Lock}
           label="Password (at least 10 characters)"
           type="password"
           autoComplete="new-password"

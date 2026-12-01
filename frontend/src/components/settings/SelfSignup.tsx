@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, KeyRound, UserPlus, Wifi } from "lucide-react";
+import { KeyRound, UserPlus, Wifi } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { Field, FormError } from "@/components/layout/AuthCard";
 import { Badge } from "@/components/ui/Chip";
 import { Button } from "@/components/ui/Button";
 import { IconCircle } from "@/components/ui/IconCircle";
+import { SearchSelect } from "@/components/ui/SearchSelect";
 
 type State = { on: boolean; hint: string | null };
 
@@ -67,19 +68,16 @@ export function SelfSignup({ state, onChange }: { state: State; onChange: (s: St
 
       {!ownCode && networks.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-56 flex-1">
-            <span className="mb-1.5 block text-sm font-medium text-ink-2">Home Wi-Fi network</span>
-            <span className="relative block">
-              <select value={network} onChange={(e) => setNetwork(e.target.value)} className="h-12 w-full appearance-none rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink outline-none focus:border-brand">
-                {networks.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            </span>
-          </label>
+          <div className="min-w-56 flex-1">
+            <p className="mb-1.5 text-sm font-medium text-ink-2">Home Wi-Fi network</p>
+            <SearchSelect
+              options={networks.map((n, i) => ({ value: n, label: n, detail: i === 0 && n === network ? "Matches your router" : undefined }))}
+              value={network}
+              onChange={setNetwork}
+              label="Home Wi-Fi network"
+              icon={Wifi}
+            />
+          </div>
           <Button
             icon={Wifi}
             size="lg"
@@ -102,7 +100,7 @@ export function SelfSignup({ state, onChange }: { state: State; onChange: (s: St
           }}
         >
           <div className="min-w-56 flex-1">
-            <Field label="A code of your own (at least 8 characters)" type="password" autoComplete="off" minLength={8} required value={code} onChange={(e) => setCode(e.target.value)} />
+            <Field icon={KeyRound} label="A code of your own (at least 8 characters)" type="password" autoComplete="off" minLength={8} required value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
           <Button type="submit" icon={KeyRound} size="lg" busy={busy === "code"}>
             Use this code

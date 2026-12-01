@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, House, KeyRound, Smartphone, UserPlus, UserRoundX, Users, Wifi, WifiOff } from "lucide-react";
+import { Check, Copy, House, KeyRound, Lock, Mail, Smartphone, UserPlus, UserRound, UserRoundX, Users, Wifi, WifiOff } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { Household as HouseholdData, Member } from "@/lib/types";
@@ -208,7 +208,7 @@ export function Household() {
                     }}
                   >
                     <div className="min-w-56 flex-1">
-                      <Field label={`New password for ${m.fullName}`} type="password" autoComplete="new-password" minLength={10} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                      <Field icon={Lock} label={`New password for ${m.fullName}`} type="password" autoComplete="new-password" minLength={10} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                     </div>
                     <Button type="submit" icon={Check}>
                       Save password
@@ -223,10 +223,10 @@ export function Household() {
         <form onSubmit={add} className="mt-5 space-y-4 rounded-panel bg-subtle p-4">
           <p className="text-sm font-semibold text-ink">Add someone</p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
-            <Field label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <Field icon={UserRound} label="Name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+            <Field icon={Mail} label="Email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
-          <Field label="Password for them (at least 10 characters)" type="password" autoComplete="new-password" minLength={10} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <Field icon={Lock} label="Password for them (at least 10 characters)" type="password" autoComplete="new-password" minLength={10} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <FormError message={error} />
           <div className="flex justify-end">
             <Button type="submit" icon={UserPlus} busy={adding}>

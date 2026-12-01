@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, UserPlus, Wifi } from "lucide-react";
+import { ArrowLeft, Lock, Mail, UserPlus, UserRound, Wifi } from "lucide-react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { AuthStatus } from "@/lib/types";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
@@ -51,9 +51,9 @@ export default function JoinPage() {
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-3">
-          <Field label="Your name" autoComplete="name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
-          <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <Field
+          <Field icon={UserRound} label="Your name" autoComplete="name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+          <Field icon={Mail} label="Email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <Field icon={Lock}
             label="Choose a password (at least 10 characters)"
             type="password"
             autoComplete="new-password"
@@ -63,7 +63,7 @@ export default function JoinPage() {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
           <div>
-            <Field label={codeLabel} type="password" autoComplete="off" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            <Field icon={Wifi} label={codeLabel} type="password" autoComplete="off" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
             <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
               <Wifi className="size-3.5 text-brand" aria-hidden />
               {hint.startsWith("Wi-Fi password") ? `Shows you live here: the ${hint}.` : "Shows you live here: the code the owner gave you."}

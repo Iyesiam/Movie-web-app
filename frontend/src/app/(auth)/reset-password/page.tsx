@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CircleCheck, KeyRound, Wifi } from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleCheck, KeyRound, Lock, LockKeyhole, Mail, Wifi } from "lucide-react";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { AuthStatus, User } from "@/lib/types";
 import { AuthCard, Field, FormError } from "@/components/layout/AuthCard";
@@ -83,9 +83,9 @@ export default function ResetPasswordPage() {
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-3">
-          <Field label="Your email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <Field icon={Mail} label="Your email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <div>
-            <Field
+            <Field icon={Wifi}
               label={isWifi ? "The home Wi-Fi password" : "The household code"}
               type="password"
               autoComplete="off"
@@ -98,7 +98,7 @@ export default function ResetPasswordPage() {
               {isWifi ? `The ${hint}.` : "The code the owner gave you."}
             </p>
           </div>
-          <Field
+          <Field icon={Lock}
             label="New password (at least 10 characters)"
             type="password"
             autoComplete="new-password"
@@ -108,7 +108,7 @@ export default function ResetPasswordPage() {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
           <div>
-            <Field
+            <Field icon={LockKeyhole}
               label="Type it again"
               type="password"
               autoComplete="new-password"
