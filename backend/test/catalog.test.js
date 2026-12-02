@@ -59,12 +59,13 @@ test("browse movies, series and anime with filters", async () => {
   assert.equal((await get("/catalog/movies?year=1700")).status, 400);
 });
 
-test("search covers movies, series and anime", async () => {
+test("search covers movies, series, anime and people", async () => {
   const res = await get("/catalog/search?q=found");
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.movies.map((t) => t.title), ["Found Movie"]);
   assert.deepEqual(res.body.series.map((t) => t.title), ["Found Show"]);
   assert.deepEqual(res.body.anime.map((t) => t.title), ["Search found"]);
+  assert.deepEqual(res.body.people, [{ source: "tmdb", id: 287, name: "Found Person", photo: "https://img.tmdb.test/w185/p.jpg", knownFor: "Acting" }]);
   assert.equal((await get("/catalog/search?q=")).status, 400);
 });
 

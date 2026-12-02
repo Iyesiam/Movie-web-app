@@ -81,17 +81,19 @@ export async function newReleases(req, res) {
 export async function search(req, res) {
   const q = v.text(req.query.q, "Search", { max: 100 });
   const [tmdbResult, animeResult] = await Promise.allSettled([
-    tmdb.tmdbConfigured() ? tmdb.list("/search/multi", undefined, { query: q, include_adult: false }) : Promise.resolve({ items: [] }),
+    tmdb.tmdbConfigured() ? tmdb.searchAll(q) : Promise.resolve({ items: [], people: [] }),
     anilist.browse({ search: q, perPage: 20 }),
   ]);
   if (tmdbResult.status === "rejected" && animeResult.status === "rejected") throw tmdbResult.reason;
   const found = tmdbResult.status === "fulfilled" ? tmdbResult.value.items : [];
+  const people = tmdbResult.status === "fulfilled" ? tmdbResult.value.people : [];
   res.json({
     query: q,
     tmdbConfigured: tmdb.tmdbConfigured(),
     movies: found.filter((t) => t.kind === "movie"),
     series: found.filter((t) => t.kind === "tv"),
     anime: animeResult.status === "fulfilled" ? animeResult.value.items : [],
+    people,
   });
 }
 

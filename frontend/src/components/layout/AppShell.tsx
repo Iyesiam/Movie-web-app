@@ -1,46 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { LogOut, Search, Settings, UserRound } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { LogOut, Settings, UserRound } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { NAV, activeHref } from "@/lib/nav";
 import { IconCircle } from "@/components/ui/IconCircle";
-import { SearchInput } from "@/components/ui/Field";
 import { Logo } from "./Logo";
 import { useSession } from "./AuthProvider";
-
-function SearchBox({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
-  const router = useRouter();
-  const params = useSearchParams();
-  const pathname = usePathname();
-  const [q, setQ] = useState(pathname === "/search" ? (params.get("q") ?? "") : "");
-
-  // On the results page, the results follow the typing (after a short pause), as on the gallery
-  useEffect(() => {
-    if (pathname !== "/search") return;
-    const text = q.trim();
-    if (!text || text === (params.get("q") ?? "")) return;
-    const timer = setTimeout(() => router.replace(`/search?q=${encodeURIComponent(text)}`, { scroll: false }), 350);
-    return () => clearTimeout(timer);
-  }, [q, pathname, params, router]);
-
-  return (
-    <form
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!q.trim()) return;
-        router.push(`/search?q=${encodeURIComponent(q.trim())}`);
-        onDone?.();
-      }}
-      className="w-full"
-    >
-      <SearchInput value={q} onChange={setQ} placeholder="Search movies, series, anime" label="Search movies, series and anime" autoFocus={autoFocus} size="lg" />
-    </form>
-  );
-}
+import { SearchPalette, SearchTrigger, useSearchShortcut } from "./SearchPalette";
 
 function AccountMenu() {
   const { user, signOut } = useSession();
@@ -102,6 +71,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const active = activeHref(pathname);
   const [searching, setSearching] = useState(false);
+  const openSearch = useCallback(() => setSearching(true), []);
+  const closeSearch = useCallback(() => setSearching(false), []);
+  useSearchShortcut(openSearch);
 
   return (
     <div className="min-h-dvh">
@@ -128,11 +100,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="ml-auto hidden w-full max-w-sm md:block">
-            <SearchBox />
+            <Suspense fallback={null}>
+              <SearchTrigger onOpen={openSearch} />
+            </Suspense>
           </div>
-          <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="ml-auto rounded-full md:hidden">
-            <IconCircle icon={Search} size="xl" />
-          </button>
+          <Suspense fallback={null}>
+            <SearchTrigger onOpen={openSearch} compact />
+          </Suspense>
           {/* phones: My list and Dashboard live up here, the tab bar has the rest */}
           {user.role !== "guest" &&
             NAV.filter((n) => !n.tab).map((item) => (
@@ -142,12 +116,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
           <AccountMenu />
         </div>
-        {searching && (
-          <div className="mx-auto mt-2 max-w-[1500px] animate-pop rounded-full bg-surface p-2 shadow-pop md:hidden">
-            <SearchBox autoFocus onDone={() => setSearching(false)} />
-          </div>
-        )}
       </header>
+
+      {searching && (
+        <Suspense fallback={null}>
+          <SearchPalette onClose={closeSearch} />
+        </Suspense>
+      )}
 
       <main className="mx-auto max-w-[1500px] px-3 pt-5 pb-32 sm:px-5 lg:pb-16">{children}</main>
 

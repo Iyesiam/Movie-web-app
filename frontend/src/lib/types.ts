@@ -99,7 +99,9 @@ export type Row = { key: string; title: string; href: string | null; items: Titl
 export type Home = { tmdbConfigured: boolean; hero: Title[]; rows: Row[] };
 export type Genre = { id: number | string; name: string };
 export type BrowsePage = { items: Title[]; page: number; pages: number; genres: Genre[]; countries: { id: string; name: string }[] };
-export type SearchResult = { query: string; tmdbConfigured: boolean; movies: Title[]; series: Title[]; anime: Title[] };
+/** A person found by search (TMDB): opens their page at /people/tmdb/:id */
+export type PersonHit = { source: "tmdb" | "anilist"; id: number; name: string; photo: string | null; knownFor: string | null };
+export type SearchResult = { query: string; tmdbConfigured: boolean; movies: Title[]; series: Title[]; anime: Title[]; people: PersonHit[] };
 
 export type SavedTitle = Pick<Title, "kind" | "id" | "title" | "poster" | "backdrop"> & { year?: number | null; rating?: number | null; addedAt?: string };
 export type Progress = SavedTitle & { season: number | null; episode: number | null; episodeCount: number | null; lastWatchedAt: string };

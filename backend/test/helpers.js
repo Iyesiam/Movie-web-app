@@ -58,7 +58,7 @@ function tmdbAnswer(path, url) {
   if (path === "/tv/popular" || path === "/tv/top_rated") return page([tvRow(4, "Popular Show")]);
   if (path === "/discover/movie") return page([movieRow(5, `Discovered ${url.searchParams.get("with_genres") ?? "any"}`)]);
   if (path === "/discover/tv") return page([tvRow(6, "Discovered Show")]);
-  if (path === "/search/multi") return page([{ ...movieRow(7, "Found Movie"), media_type: "movie" }, { ...tvRow(8, "Found Show"), media_type: "tv" }]);
+  if (path === "/search/multi") return page([{ ...movieRow(7, "Found Movie"), media_type: "movie" }, { ...tvRow(8, "Found Show"), media_type: "tv" }, { id: 287, name: "Found Person", media_type: "person", profile_path: "/p.jpg", known_for_department: "Acting" }]);
   if (path === "/movie/550") {
     return {
       ...movieRow(550, "Fight Club"), genres: [{ id: 18, name: "Drama" }], tagline: "Mischief.", runtime: 139, vote_count: 30000,

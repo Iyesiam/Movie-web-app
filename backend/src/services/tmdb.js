@@ -82,6 +82,18 @@ export async function list(path, kind, params = {}) {
   };
 }
 
+/** One search across movies, series and people (TMDB's multi search). */
+export async function searchAll(query) {
+  const [data, genres] = await Promise.all([tmdb("/search/multi", { query, include_adult: false }), genreNames()]);
+  const results = data.results ?? [];
+  return {
+    items: results.filter((r) => r.media_type === "movie" || r.media_type === "tv").map((r) => toTitle(r, r.media_type, genres)),
+    people: results
+      .filter((r) => r.media_type === "person" && !r.adult)
+      .map((r) => ({ source: "tmdb", id: r.id, name: r.name, photo: image(r.profile_path, "w185"), knownFor: r.known_for_department ?? null })),
+  };
+}
+
 const SORTS = {
   movie: {
     popular: { sort_by: "popularity.desc" },
