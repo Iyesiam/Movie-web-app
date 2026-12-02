@@ -35,14 +35,18 @@ export type PersonDetails = {
   credits: Credit[];
 };
 export type NewEpisode = { season: number | null; number: number; name: string | null; still: string | null; date: string };
-export type NewTitle = Title & { episode?: NewEpisode };
+/** films: "hd" out at home (plays), "cinema" opened in cinemas, not out at home yet (homeDate: when it will be, if known) */
+export type NewTitle = Title & { episode?: NewEpisode; release?: "hd" | "cinema"; homeDate?: string | null };
 export type NewReleases = {
   range: { name: "today" | "yesterday" | "week"; from: string; to: string };
+  /** films out in HD cover the past three months, whatever the range */
+  hdRange: { from: string; to: string };
   tmdbConfigured: boolean;
   following: NewTitle[];
   series: NewTitle[];
   anime: NewTitle[];
   movies: NewTitle[];
+  cinemas: NewTitle[];
 };
 export type Country = { id: string; name: string };
 export type Trailer = { key: string; name: string; published?: string | null } | null;

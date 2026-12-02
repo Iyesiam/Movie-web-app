@@ -45,10 +45,15 @@ test("a film still only in cinemas is held back; one out at home is not", async 
 test("New films: out at home in the range, not out in cinemas; an old film on disc again is left out", async () => {
   const res = await get("/catalog/new");
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.movies.map((t) => t.title), ["Home Today"]);
-  const call = s.fakeRequests.findLast((r) => r.url.pathname === "/tmdb/discover/movie" && r.url.searchParams.get("with_release_type"));
+  assert.deepEqual(res.body.movies.map((t) => [t.title, t.release, t.homeDate]), [["Home Today", "hd", today()]]);
+  assert.deepEqual(res.body.hdRange, { from: dayFromToday(-89), to: today() });
+  const call = s.fakeRequests.findLast((r) => r.url.pathname === "/tmdb/discover/movie" && r.url.searchParams.get("with_release_type") === "4|5|6");
   assert.equal(call.url.searchParams.get("with_release_type"), "4|5|6");
-  assert.equal(call.url.searchParams.get("release_date.gte"), today());
+  // out in HD looks three months back whatever the day asked for, three pages deep
+  assert.equal(call.url.searchParams.get("release_date.gte"), dayFromToday(-89));
+  assert.equal(call.url.searchParams.get("release_date.lte"), today());
+  const pages = s.fakeRequests.filter((r) => r.url.pathname === "/tmdb/discover/movie" && r.url.searchParams.get("with_release_type") === "4|5|6");
+  assert.deepEqual([...new Set(pages.map((r) => r.url.searchParams.get("page")))].sort(), ["1", "2", "3"]);
   assert.equal(call.url.searchParams.get("primary_release_date.lte"), null);
 });
 
@@ -68,4 +73,13 @@ test("home release rules", async () => {
   assert.equal(homeRelease({ release_date: dayFromToday(-2), release_dates: { results: [] } }).available, true);
   // not out anywhere yet
   assert.deepEqual(homeRelease({ release_date: dayFromToday(10), release_dates: rel([3, dayFromToday(10)]) }), { available: false, inCinemas: false, cinemaDate: dayFromToday(10), homeDate: null });
+});
+
+test("New, in cinemas: films that opened in cinemas in the range and aren't out at home", async () => {
+  // opened 3 days ago: this week, not today; one opened 10 days ago and one that opened abroad two months ago: neither
+  assert.deepEqual((await get("/catalog/new")).body.cinemas, []);
+  const week = await get("/catalog/new?range=week");
+  assert.deepEqual(week.body.cinemas.map((t) => [t.title, t.release, t.homeDate]), [["Opened This Week", "cinema", dayFromToday(40)]]);
+  const call = s.fakeRequests.findLast((r) => r.url.pathname === "/tmdb/discover/movie" && r.url.searchParams.get("with_release_type") === "2|3");
+  assert.equal(call.url.searchParams.get("release_date.lte"), today());
 });

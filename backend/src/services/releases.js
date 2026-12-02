@@ -4,7 +4,7 @@ import { pool } from "../db/pool.js";
 import { HttpError } from "../utils/http.js";
 
 // "New": what came out on a day (or the past week), in this computer's time
-// zone: films out for home viewing, series and anime episodes that aired, with the titles
+// zone: films out for home viewing (and those that opened in cinemas), series and anime episodes that aired, with the titles
 // someone follows (on their list or in Continue watching) put first.
 
 export const RANGES = ["today", "yesterday", "week"];
@@ -54,19 +54,66 @@ async function newSeries(r, country) {
   return found.filter((x) => x.latest).map(({ t, latest }) => ({ ...t, episode: latest.episode }));
 }
 
+// Films out in HD look further back than the day or week asked for
+export const HD_DAYS = 90;
+const HD_PAGES = 3;
+
+/** The past three months, today included. */
+export function hdRange(now = new Date()) {
+  return { from: tmdb.localDay(now, -(HD_DAYS - 1)), to: tmdb.localDay(now) };
+}
+
 /**
- * Films that came out for home viewing (digital, disc or TV) in the range: a
- * film still only in cinemas waits until then, when a proper HD copy exists.
- * TMDB's discover matches any home release in any country, so each film is
- * checked for its first one: an old film out on disc again somewhere is not new.
+ * Films that came out for home viewing (digital, disc or TV) in the past three
+ * months, newest first: a film still only in cinemas waits until then, when a
+ * proper HD copy exists. TMDB's discover matches any home release in any
+ * country, so each film is checked for its first one: an old film out on disc
+ * again somewhere is not new.
  */
-async function newMovies(r, country) {
+async function newMovies(country) {
+  const r = hdRange();
+  const pages = await Promise.all(
+    Array.from({ length: HD_PAGES }, (_, i) =>
+      tmdb.list("/discover/movie", "movie", {
+        with_release_type: "4|5|6",
+        "release_date.gte": r.from,
+        "release_date.lte": r.to,
+        // home releases come weeks or months after the cinema, rarely years
+        "primary_release_date.gte": tmdb.localDay(new Date(`${r.from}T12:00:00`), -730),
+        sort_by: "popularity.desc",
+        with_origin_country: country,
+        include_adult: false,
+        page: i + 1,
+      }).catch(() => ({ items: [] })),
+    ),
+  );
+  const seen = new Set();
+  const top = pages.flatMap((p) => p.items).filter((t) => t.poster && !seen.has(t.id) && seen.add(t.id));
+  const checked = await Promise.all(
+    top.map(async (t) => {
+      const dates = await tmdb.tmdb(`/movie/${t.id}/release_dates`).catch(() => null);
+      const homeDate = dates && tmdb.firstHomeDay(dates);
+      return homeDate && inRange(homeDate, r) ? { ...t, release: "hd", homeDate } : null;
+    }),
+  );
+  return checked
+    .filter(Boolean)
+    .sort((a, b) => b.homeDate.localeCompare(a.homeDate))
+    .slice(0, 48);
+}
+
+/**
+ * Films that opened in cinemas in the range and are not out at home yet: they
+ * don't play here (only cinema recordings exist), but their page has the
+ * trailer and says when the HD release comes. A film that opened elsewhere
+ * earlier and only reaches a new country now is not new.
+ */
+async function cinemaMovies(r, country) {
   const page = await tmdb.list("/discover/movie", "movie", {
-    with_release_type: "4|5|6",
+    with_release_type: "2|3",
     "release_date.gte": r.from,
     "release_date.lte": r.to,
-    // home releases come weeks or months after the cinema, rarely years
-    "primary_release_date.gte": tmdb.localDay(new Date(`${r.from}T12:00:00`), -730),
+    "primary_release_date.gte": tmdb.localDay(new Date(`${r.from}T12:00:00`), -365),
     sort_by: "popularity.desc",
     with_origin_country: country,
     include_adult: false,
@@ -74,8 +121,10 @@ async function newMovies(r, country) {
   const top = page.items.filter((t) => t.poster).slice(0, 30);
   const checked = await Promise.all(
     top.map(async (t) => {
-      const dates = await tmdb.tmdb(`/movie/${t.id}/release_dates`).catch(() => null);
-      return dates && inRange(tmdb.firstHomeDay(dates), r) ? t : null;
+      const raw = await tmdb.tmdb(`/movie/${t.id}`, { append_to_response: tmdb.MOVIE_EXTRAS }).catch(() => null);
+      if (!raw) return null;
+      const home = tmdb.homeRelease(raw);
+      return home.inCinemas && inRange(home.cinemaDate, r) ? { ...t, release: "cinema", homeDate: home.homeDate } : null;
     }),
   );
   return checked.filter(Boolean).slice(0, 24);
@@ -96,9 +145,10 @@ export async function releases(userId, range, { country } = {}) {
   const r = rangeOf(range);
   const withTmdb = tmdb.tmdbConfigured();
 
-  const [series, movies, anime, follows] = await Promise.all([
+  const [series, movies, cinemas, anime, follows] = await Promise.all([
     withTmdb ? newSeries(r, country).catch(() => []) : [],
-    withTmdb ? newMovies(r, country).catch(() => []) : [],
+    withTmdb ? newMovies(country).catch(() => []) : [],
+    withTmdb ? cinemaMovies(r, country).catch(() => []) : [],
     anilist.airing({ from: r.fromTs, to: r.toTs, country }).catch(() => []),
     userId ? followed(userId) : [],
   ]);
@@ -124,18 +174,25 @@ export async function releases(userId, range, { country } = {}) {
           .slice(0, 30)
           .map(async (f) => {
             const raw = await tmdb.tmdb(`/movie/${f.id}`, { append_to_response: tmdb.MOVIE_EXTRAS }).catch(() => null);
-            return raw && inRange(tmdb.firstHomeDay(raw.release_dates), r) ? tmdb.toTitle(raw, "movie") : null;
+            const homeDate = raw && tmdb.firstHomeDay(raw.release_dates);
+            return homeDate && inRange(homeDate, hdRange()) ? { ...tmdb.toTitle(raw, "movie"), release: "hd", homeDate } : null;
           }),
       )
     : [];
 
-  const mine = [...series.filter(isFollowed), ...extraSeries.filter(Boolean), ...anime.filter(isFollowed), ...movies.filter(isFollowed), ...extraMovies.filter(Boolean)];
+  const mine = [...series.filter(isFollowed), ...extraSeries.filter(Boolean), ...anime.filter(isFollowed), ...movies.filter(isFollowed), ...extraMovies.filter(Boolean), ...cinemas.filter(isFollowed)];
+  const hd = hdRange();
   return {
     range: { name: range, from: r.from, to: r.to },
+    // the films out in HD cover these days instead
+    hdRange: { from: hd.from, to: hd.to },
     tmdbConfigured: withTmdb,
     following: mine,
     series: series.filter((t) => !isFollowed(t)),
     anime: anime.filter((t) => !isFollowed(t)),
+    // out at home in HD: these play
     movies: movies.filter((t) => !isFollowed(t)),
+    // opened in cinemas, not out at home yet: page and trailer only
+    cinemas: cinemas.filter((t) => !isFollowed(t)),
   };
 }

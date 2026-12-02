@@ -69,6 +69,7 @@ function tmdbAnswer(path, url) {
   if (path === "/tv/popular" || path === "/tv/top_rated") return page([tvRow(4, "Popular Show")]);
   if (path === "/discover/movie") {
     // New films: out at home in the range (one of them only out on disc again)
+    if (url.searchParams.get("with_release_type") === "2|3") return page([movieRow(21, "Opened This Week"), movieRow(17, "In Cinemas Film"), movieRow(20, "Opened Abroad Earlier")]);
     if (url.searchParams.get("with_release_type")) return page([movieRow(5, "Home Today"), movieRow(14, "Old On Disc")]);
     // Trailers: coming soon, then just out
     const from = url.searchParams.get("primary_release_date.gte");
@@ -94,6 +95,8 @@ function tmdbAnswer(path, url) {
     };
   }
   if (path === "/tv/19") return { ...tvRow(19, "Started Show"), first_air_date: dayFromToday(-40), videos: trailerVideos("started1") };
+  if (path === "/movie/21") return { ...movieRow(21, "Opened This Week"), release_dates: releases([3, dayFromToday(-3)], [4, dayFromToday(40)]) };
+  if (path === "/movie/20") return { ...movieRow(20, "Opened Abroad Earlier"), release_dates: releases([3, dayFromToday(-60)], [3, today()]) };
   if (path === "/tv/18") return { ...tvRow(18, "Coming Show"), first_air_date: dayFromToday(5), videos: trailerVideos("show1") };
   if (path === "/search/multi") return page([{ ...movieRow(7, "Found Movie"), media_type: "movie" }, { ...tvRow(8, "Found Show"), media_type: "tv" }, { id: 287, name: "Found Person", media_type: "person", profile_path: "/p.jpg", known_for_department: "Acting" }]);
   if (path === "/movie/550") {
