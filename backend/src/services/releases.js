@@ -4,7 +4,7 @@ import { pool } from "../db/pool.js";
 import { HttpError } from "../utils/http.js";
 
 // "New": what came out on a day (or the past week), in this computer's time
-// zone: films released, series and anime episodes that aired, with the titles
+// zone: films out for home viewing, series and anime episodes that aired, with the titles
 // someone follows (on their list or in Continue watching) put first.
 
 export const RANGES = ["today", "yesterday", "week"];
@@ -54,15 +54,31 @@ async function newSeries(r, country) {
   return found.filter((x) => x.latest).map(({ t, latest }) => ({ ...t, episode: latest.episode }));
 }
 
+/**
+ * Films that came out for home viewing (digital, disc or TV) in the range: a
+ * film still only in cinemas waits until then, when a proper HD copy exists.
+ * TMDB's discover matches any home release in any country, so each film is
+ * checked for its first one: an old film out on disc again somewhere is not new.
+ */
 async function newMovies(r, country) {
   const page = await tmdb.list("/discover/movie", "movie", {
-    "primary_release_date.gte": r.from,
-    "primary_release_date.lte": r.to,
+    with_release_type: "4|5|6",
+    "release_date.gte": r.from,
+    "release_date.lte": r.to,
+    // home releases come weeks or months after the cinema, rarely years
+    "primary_release_date.gte": tmdb.localDay(new Date(`${r.from}T12:00:00`), -730),
     sort_by: "popularity.desc",
     with_origin_country: country,
     include_adult: false,
   });
-  return page.items.filter((t) => t.poster).slice(0, 24);
+  const top = page.items.filter((t) => t.poster).slice(0, 30);
+  const checked = await Promise.all(
+    top.map(async (t) => {
+      const dates = await tmdb.tmdb(`/movie/${t.id}/release_dates`).catch(() => null);
+      return dates && inRange(tmdb.firstHomeDay(dates), r) ? t : null;
+    }),
+  );
+  return checked.filter(Boolean).slice(0, 24);
 }
 
 /** What someone follows: their list and Continue watching. */
@@ -107,8 +123,8 @@ export async function releases(userId, range, { country } = {}) {
           .filter((f) => f.kind === "movie" && !movies.some((m) => m.id === f.id))
           .slice(0, 30)
           .map(async (f) => {
-            const raw = await tmdb.tmdb(`/movie/${f.id}`).catch(() => null);
-            return raw && inRange(raw.release_date, r) ? tmdb.toTitle(raw, "movie") : null;
+            const raw = await tmdb.tmdb(`/movie/${f.id}`, { append_to_response: tmdb.MOVIE_EXTRAS }).catch(() => null);
+            return raw && inRange(tmdb.firstHomeDay(raw.release_dates), r) ? tmdb.toTitle(raw, "movie") : null;
           }),
       )
     : [];

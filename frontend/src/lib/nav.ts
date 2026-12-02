@@ -1,7 +1,7 @@
-import { CalendarClock, Clapperboard, Film, House, LayoutDashboard, ListVideo, Sparkles, Tv } from "lucide-react";
+import { CalendarClock, Clapperboard, Film, House, ListVideo, Popcorn, Sparkles, Tv } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; /** in the phone's tab bar */ tab: boolean; /** guests keep nothing, so no list or dashboard */ guests?: false };
+export type NavItem = { href: string; label: string; icon: LucideIcon; /** in the phone's tab bar */ tab: boolean; /** guests keep nothing, so no list */ guests?: false };
 
 export const NAV: NavItem[] = [
   { href: "/", label: "Home", icon: House, tab: true },
@@ -10,7 +10,7 @@ export const NAV: NavItem[] = [
   { href: "/series", label: "Series", icon: Tv, tab: true },
   { href: "/anime", label: "Anime", icon: Sparkles, tab: true },
   { href: "/my-list", label: "My list", icon: ListVideo, tab: false, guests: false },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, tab: false, guests: false },
+  { href: "/trailers", label: "Trailers", icon: Popcorn, tab: false },
 ];
 
 /** Which nav item a page belongs to: a movie's page counts as Movies, and so on. */

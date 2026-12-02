@@ -1,6 +1,7 @@
 import * as tmdb from "../services/tmdb.js";
 import * as anilist from "../services/anilist.js";
 import { releases } from "../services/releases.js";
+import { trailers as trailerLists } from "../services/trailers.js";
 import { HttpError } from "../utils/http.js";
 import * as v from "../utils/validate.js";
 
@@ -75,6 +76,11 @@ export async function browseAnime(req, res) {
 export async function newReleases(req, res) {
   const userId = req.user.role === "guest" ? null : req.user.id;
   res.json(await releases(userId, req.query.range || "today", { country: countryOf(req.query.country) }));
+}
+
+/** Trailers of what's coming soon and what just came out. */
+export async function trailers(req, res) {
+  res.json(await trailerLists());
 }
 
 /** One search box for all three: movies and series from TMDB, anime from AniList. */

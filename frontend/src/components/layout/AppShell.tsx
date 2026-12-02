@@ -112,9 +112,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Suspense fallback={null}>
             <SearchTrigger onOpen={openSearch} compact />
           </Suspense>
-          {/* phones: My list and Dashboard live up here, the tab bar has the rest */}
-          {user.role !== "guest" &&
-            NAV.filter((n) => !n.tab).map((item) => (
+          {/* phones: My list and Trailers live up here, the tab bar has the rest */}
+          {nav
+            .filter((n) => !n.tab)
+            .map((item) => (
               <Link key={item.href} href={item.href} aria-label={item.label} className="rounded-full lg:hidden">
                 <IconCircle icon={item.icon} size="xl" tone={active === item.href ? "ink" : "subtle"} />
               </Link>

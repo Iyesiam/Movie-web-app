@@ -22,6 +22,7 @@ export function DetailHero({
   inList,
   onListChange,
   trailer,
+  notice,
 }: {
   title: Title;
   facts: { icon: typeof Clock; text: string }[];
@@ -30,6 +31,8 @@ export function DetailHero({
   inList: boolean;
   onListChange: (v: boolean) => void;
   trailer: Trailer;
+  /** a line under the buttons, such as why there is no Play */
+  notice?: React.ReactNode;
 }) {
   const [showTrailer, setShowTrailer] = useState(false);
   const { user } = useSession();
@@ -76,6 +79,7 @@ export function DetailHero({
             )}
             {user.role !== "guest" && <ListButton title={t} inList={inList} onChange={onListChange} />}
           </div>
+          {notice}
         </div>
       </div>
       {showTrailer && trailer && <TrailerModal trailer={trailer} title={t.title} onClose={() => setShowTrailer(false)} />}
@@ -83,7 +87,8 @@ export function DetailHero({
   );
 }
 
-function TrailerModal({ trailer, title, onClose }: { trailer: NonNullable<Trailer>; title: string; onClose: () => void }) {
+/** A YouTube trailer over the page; a click outside or the X closes it. */
+export function TrailerModal({ trailer, title, onClose }: { trailer: NonNullable<Trailer>; title: string; onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={`${title} trailer`} className="fixed inset-0 z-50 flex animate-fade items-center justify-center bg-scrim p-4" onClick={onClose}>
       <div className="w-full max-w-5xl animate-pop" onClick={(e) => e.stopPropagation()}>

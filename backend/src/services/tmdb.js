@@ -134,12 +134,76 @@ export async function genreList(kind) {
   return data.genres.map((g) => ({ id: g.id, name: g.name }));
 }
 
-function trailerOf(videos) {
+export function trailerOf(videos) {
   const youtube = (videos?.results ?? []).filter((v) => v.site === "YouTube");
   const pick =
     youtube.find((v) => v.type === "Trailer" && v.official) ?? youtube.find((v) => v.type === "Trailer") ?? youtube.find((v) => v.type === "Teaser");
-  return pick ? { key: pick.key, name: pick.name } : null;
+  return pick ? { key: pick.key, name: pick.name || "Trailer", published: pick.published_at ? pick.published_at.slice(0, 10) : null } : null;
 }
+
+const pad = (n) => String(n).padStart(2, "0");
+/** A day as TMDB writes it (2026-12-02), in this computer's time zone; `shift` moves it by whole days. */
+export function localDay(now = new Date(), shift = 0) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + shift);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// TMDB's release types: 1 premiere, 2 limited cinema, 3 cinema, 4 digital, 5 disc, 6 TV
+const HOME_TYPES = new Set([4, 5, 6]);
+const CINEMA_TYPES = new Set([2, 3]);
+// Past this, a cinema film is out at home even when TMDB never got its digital date
+const CINEMA_WINDOW_DAYS = 120;
+
+/** Every release of a film, in every country, oldest first: { type, date }. */
+function releaseRows(releaseDates) {
+  return (releaseDates?.results ?? [])
+    .flatMap((country) => country.release_dates ?? [])
+    .map((r) => ({ type: r.type, date: r.release_date ? String(r.release_date).slice(0, 10) : null }))
+    .filter((r) => r.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The first day a film came (or comes) out at home anywhere: digital, disc or TV. */
+export function firstHomeDay(releaseDates) {
+  return releaseRows(releaseDates).find((r) => HOME_TYPES.has(r.type))?.date ?? null;
+}
+
+/**
+ * Is a film out for home viewing yet? Only then does a proper HD copy exist:
+ * while it is only in cinemas, what goes round are camera recordings, so the
+ * app does not play it. `raw` is TMDB's movie with release_dates and
+ * watch/providers appended.
+ */
+export function homeRelease(raw, now = new Date()) {
+  const today = localDay(now);
+  const rows = releaseRows(raw.release_dates);
+  const home = rows.filter((r) => HOME_TYPES.has(r.type));
+  const cinema = rows.filter((r) => CINEMA_TYPES.has(r.type));
+  const homeOut = home.find((r) => r.date <= today)?.date ?? null;
+  const homeNext = home.find((r) => r.date > today)?.date ?? null;
+  const cinemaSince = cinema.find((r) => r.date <= today)?.date ?? null;
+  // streaming or for rent somewhere: it is out ("buy" alone is often a pre-order during the cinema run)
+  const onAService = Object.values(raw["watch/providers"]?.results ?? {}).some((p) => p.flatrate?.length || p.rent?.length);
+  const released = Boolean(raw.release_date) && raw.release_date <= today;
+  const daysSince = (day) => (new Date(`${today}T12:00:00`) - new Date(`${day}T12:00:00`)) / 86_400_000;
+
+  const available = Boolean(
+    homeOut ||
+      onAService ||
+      (cinemaSince && daysSince(cinemaSince) > CINEMA_WINDOW_DAYS) ||
+      // released with no cinema run on record (and none coming): a streaming or TV film
+      (released && cinema.length === 0 && !homeNext),
+  );
+  return {
+    available,
+    inCinemas: !available && Boolean(cinemaSince),
+    cinemaDate: cinemaSince ?? cinema[0]?.date ?? null,
+    homeDate: homeOut ?? homeNext,
+  };
+}
+
+export const MOVIE_EXTRAS = "credits,videos,recommendations,watch/providers,release_dates";
+export const SERIES_EXTRAS = "credits,videos,recommendations,watch/providers";
 
 function castOf(credits) {
   return (credits?.cast ?? []).slice(0, 12).map((c) => ({ person: { source: "tmdb", id: c.id }, name: c.name, role: c.character || "", photo: image(c.profile_path, "w185") }));
@@ -158,7 +222,7 @@ async function recommendations(raw, kind) {
 }
 
 export async function movie(id) {
-  const raw = await tmdb(`/movie/${id}`, { append_to_response: "credits,videos,recommendations,watch/providers" });
+  const raw = await tmdb(`/movie/${id}`, { append_to_response: MOVIE_EXTRAS });
   return {
     ...toTitle(raw, "movie"),
     genres: raw.genres.map((g) => g.name),
@@ -170,12 +234,13 @@ export async function movie(id) {
     cast: castOf(raw.credits),
     trailer: trailerOf(raw.videos),
     providers: providersOf(raw["watch/providers"]),
+    home: homeRelease(raw),
     similar: await recommendations(raw.recommendations, "movie"),
   };
 }
 
 export async function series(id) {
-  const raw = await tmdb(`/tv/${id}`, { append_to_response: "credits,videos,recommendations,watch/providers" });
+  const raw = await tmdb(`/tv/${id}`, { append_to_response: SERIES_EXTRAS });
   // Specials (season 0) go last: people mean season 1 when they start a show
   const seasons = raw.seasons
     .filter((s) => s.episode_count > 0)

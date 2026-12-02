@@ -114,7 +114,7 @@ function NewPage() {
     <div className="space-y-8">
       <header className="animate-rise">
         <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">New</h1>
-        <p className="mt-1 text-[15px] text-muted">What came out {when}{dates ? ` · ${dates}` : ""}: new films, and new episodes of series and anime.</p>
+        <p className="mt-1 text-[15px] text-muted">What came out {when}{dates ? ` · ${dates}` : ""}: films out at home in full HD (not while they&rsquo;re only in cinemas), and new episodes of series and anime.</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -143,7 +143,7 @@ function NewPage() {
           )}
           <Section icon={Tv} title="New episodes" items={data.data.series} empty={`No new series episodes ${when}${country ? " from that country" : ""}.`} />
           <Section icon={Sparkles} title="Anime episodes" items={data.data.anime} empty={`No new anime episodes ${when}${country ? " from that country" : ""}.`} />
-          <Section icon={Film} title="New films" items={data.data.movies} empty={`No new films ${when}${country ? " from that country" : ""}.`} />
+          <Section icon={Film} title="New films" items={data.data.movies} empty={`No films came out in HD ${when}${country ? " from that country" : ""}. Films still in cinemas show up here once they're out at home.`} />
         </>
       )}
     </div>

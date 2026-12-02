@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import type { MovieDetails } from "@/lib/types";
 import { runtime } from "@/lib/titles";
 import { Card, CastList, DetailHero, FactList, WhereToWatch } from "@/components/titles/DetailParts";
+import { HomeReleaseNote } from "@/components/titles/HomeRelease";
 import { TitleRow } from "@/components/titles/TitleRow";
 import { useTitleState } from "@/components/titles/useTitleState";
 import { DetailSkeleton } from "@/components/ui/Skeleton";
@@ -33,11 +34,13 @@ export default function MoviePage({ params }: { params: Promise<{ id: string }> 
       <DetailHero
         title={m}
         facts={facts}
-        playHref={`/watch/movie/${m.id}`}
+        // only once it's out at home in HD: no cinema recordings
+        playHref={m.home.available ? `/watch/movie/${m.id}` : null}
         playLabel={library.progress ? "Play again" : "Play"}
         inList={library.inList}
         onListChange={library.setInList}
         trailer={m.trailer}
+        notice={!m.home.available && <HomeReleaseNote home={m.home} />}
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card icon={Users} title="Cast" className="lg:col-span-2">

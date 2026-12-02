@@ -45,7 +45,11 @@ export type NewReleases = {
   movies: NewTitle[];
 };
 export type Country = { id: string; name: string };
-export type Trailer = { key: string; name: string } | null;
+export type Trailer = { key: string; name: string; published?: string | null } | null;
+/** A film is played only once it is out at home (digital, disc or TV): before that only cinema recordings exist. */
+export type HomeRelease = { available: boolean; inCinemas: boolean; cinemaDate: string | null; homeDate: string | null };
+export type TrailerItem = Title & { date: string | null; trailer: NonNullable<Trailer>; home: HomeRelease | null };
+export type Trailers = { tmdbConfigured: boolean; upcoming: TrailerItem[]; released: TrailerItem[] };
 export type Provider = { name: string; logo: string | null };
 export type Providers = { region: string; link: string | null; stream: Provider[]; rent: Provider[]; buy: Provider[] } | null;
 
@@ -58,6 +62,7 @@ export type MovieDetails = Title & {
   cast: Person[];
   trailer: Trailer;
   providers: Providers;
+  home: HomeRelease;
   similar: Title[];
 };
 

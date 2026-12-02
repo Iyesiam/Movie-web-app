@@ -77,7 +77,7 @@ test("a movie's page: trailer, cast, director, where to watch, similar", async (
   assert.deepEqual(m.genres, ["Drama"]);
   assert.equal(m.runtime, 139);
   assert.deepEqual(m.directors, ["David Fincher"]);
-  assert.deepEqual(m.trailer, { key: "trailer1", name: "Official Trailer" }, "the official trailer beats a teaser");
+  assert.deepEqual(m.trailer, { key: "trailer1", name: "Official Trailer", published: null }, "the official trailer beats a teaser");
   assert.equal(m.cast[0].photo, "https://img.tmdb.test/w185/brad.jpg");
   assert.deepEqual(m.providers.stream, [{ name: "Netflix", logo: "https://img.tmdb.test/w92/n.png" }]);
   assert.equal(m.similar[0].title, "Se7en");

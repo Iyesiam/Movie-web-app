@@ -95,6 +95,24 @@ export function PlayerSkeleton() {
   );
 }
 
+/** Wide trailer cards: a 16:9 picture and two lines. */
+export function TrailerSkeleton({ count = 8 }: { count?: number }) {
+  return (
+    <Busy label="Finding trailers" className="space-y-4">
+      <Bone className="h-7 w-44" />
+      <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i}>
+            <div className="mn-skeleton aspect-video rounded-[18px]" />
+            <Bone className="mt-3 h-4 w-2/3" />
+            <Bone className="mt-2 h-3 w-1/3" />
+          </div>
+        ))}
+      </div>
+    </Busy>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
     <Busy label="Loading your numbers" className="grid gap-4 lg:grid-cols-4">

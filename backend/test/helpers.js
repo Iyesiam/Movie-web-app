@@ -31,6 +31,17 @@ export function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** A day `n` days from today (negative: before), as TMDB writes dates. */
+export function dayFromToday(n) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// A film's releases by type (3 cinema, 4 digital), as TMDB nests them under countries
+const releases = (...rows) => ({ results: [{ iso_3166_1: "US", release_dates: rows.map(([type, day]) => ({ type, release_date: `${day}T00:00:00.000Z` })) }] });
+const trailerVideos = (key) => ({ results: [{ site: "YouTube", type: "Trailer", official: true, key, name: "Official Trailer", published_at: `${dayFromToday(-3)}T16:00:00.000Z` }] });
+
 /** What the fake TMDB answers, by path. `requests` records every call. */
 function tmdbAnswer(path, url) {
   if (path === "/person/287") {
@@ -56,8 +67,34 @@ function tmdbAnswer(path, url) {
   if (path === "/trending/all/week") return page([{ ...movieRow(1, "Trend Movie"), media_type: "movie" }, { ...tvRow(2, "Trend Show"), media_type: "tv" }, { id: 9, media_type: "person", name: "Someone" }]);
   if (path === "/movie/popular" || path === "/movie/top_rated") return page([movieRow(3, "Popular Movie")]);
   if (path === "/tv/popular" || path === "/tv/top_rated") return page([tvRow(4, "Popular Show")]);
-  if (path === "/discover/movie") return page([movieRow(5, `Discovered ${url.searchParams.get("with_genres") ?? "any"}`)]);
-  if (path === "/discover/tv") return page([tvRow(6, "Discovered Show")]);
+  if (path === "/discover/movie") {
+    // New films: out at home in the range (one of them only out on disc again)
+    if (url.searchParams.get("with_release_type")) return page([movieRow(5, "Home Today"), movieRow(14, "Old On Disc")]);
+    // Trailers: coming soon, then just out
+    const from = url.searchParams.get("primary_release_date.gte");
+    if (from && from > today()) return page([movieRow(15, "Coming Film", { release_date: dayFromToday(20) }), movieRow(16, "No Trailer Film")]);
+    if (from) return page([movieRow(17, "In Cinemas Film", { release_date: dayFromToday(-10) })]);
+    return page([movieRow(5, `Discovered ${url.searchParams.get("with_genres") ?? "any"}`)]);
+  }
+  if (path === "/discover/tv") {
+    const from = url.searchParams.get("first_air_date.gte");
+    if (from && from > today()) return page([tvRow(18, "Coming Show")]);
+    if (from) return page([tvRow(19, "Started Show"), tvRow(6, "Discovered Show")]);
+    return page([tvRow(6, "Discovered Show")]);
+  }
+  if (path === "/movie/5/release_dates") return releases([3, dayFromToday(-40)], [4, today()]);
+  if (path === "/movie/14/release_dates") return releases([3, "2018-03-01"], [4, "2018-07-01"], [5, today()]);
+  if (path === "/movie/15") return { ...movieRow(15, "Coming Film", { release_date: dayFromToday(20) }), genres: [], videos: trailerVideos("coming1"), release_dates: releases([3, dayFromToday(20)]) };
+  if (path === "/movie/16") return { ...movieRow(16, "No Trailer Film"), genres: [], videos: { results: [] } };
+  if (path === "/movie/17") {
+    return {
+      ...movieRow(17, "In Cinemas Film", { release_date: dayFromToday(-10) }), genres: [{ id: 28, name: "Action" }], runtime: 120, vote_count: 50,
+      credits: { cast: [], crew: [] }, videos: trailerVideos("cinema1"), recommendations: { results: [] }, "watch/providers": { results: {} },
+      release_dates: releases([3, dayFromToday(-10)], [4, dayFromToday(30)]),
+    };
+  }
+  if (path === "/tv/19") return { ...tvRow(19, "Started Show"), first_air_date: dayFromToday(-40), videos: trailerVideos("started1") };
+  if (path === "/tv/18") return { ...tvRow(18, "Coming Show"), first_air_date: dayFromToday(5), videos: trailerVideos("show1") };
   if (path === "/search/multi") return page([{ ...movieRow(7, "Found Movie"), media_type: "movie" }, { ...tvRow(8, "Found Show"), media_type: "tv" }, { id: 287, name: "Found Person", media_type: "person", profile_path: "/p.jpg", known_for_department: "Acting" }]);
   if (path === "/movie/550") {
     return {
