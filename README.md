@@ -114,9 +114,10 @@ the home Wi-Fi, with nobody starting anything:
   rebuilt first when the code changed since the last build.
 - `bash ops/status.sh` shows what is running; logs are in
   `~/Library/Logs/MovieNest/`. `bash ops/uninstall.sh` removes it all.
-- The Mac must be awake for others to watch: System Settings → Battery →
-  Options → "Prevent automatic sleeping on power adapter when the display is
-  off", plugged in, lid open (a closed MacBook sleeps).
+- The Mac must be awake for others to watch. While it is on the home Wi-Fi,
+  plugged in or on battery, the watcher keeps it from sleeping by itself
+  (`ops/run-awake.sh`, macOS's `caffeinate`; the screen still turns off). Away
+  from home it sleeps as usual. A closed lid still sleeps a MacBook, so leave it open.
 - After moving the project or changing Node version, run `bash ops/install.sh` again.
 
 ## Settings

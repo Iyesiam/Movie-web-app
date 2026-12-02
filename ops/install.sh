@@ -42,6 +42,8 @@ plist "$WEB_LABEL" run-web.sh "  <key>KeepAlive</key><true/><key>ThrottleInterva
 plist "$NAME_LABEL" run-name.sh "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
 # Away from home, the same name on this Mac only (the watcher loads it when not at home)
 plist "$HERE_LABEL" run-name-here.sh "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
+# Keeping the Mac awake: kept running while loaded (the watcher loads it at home)
+plist "$AWAKE_LABEL" run-awake.sh "  <key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>"
 # The watcher: at login, every minute, and when the network changes
 plist "$WATCH_LABEL" watch.sh "  <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>60</integer>
@@ -61,5 +63,6 @@ launchctl bootout "$DOMAIN/$API_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$WEB_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$NAME_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$HERE_LABEL" 2>/dev/null || true
+launchctl bootout "$DOMAIN/$AWAKE_LABEL" 2>/dev/null || true
 launchctl bootstrap "$DOMAIN" "$AGENTS/$WATCH_LABEL.plist"
 echo "Installed. MovieNest runs by itself: at http://movienest.local, on this Mac anywhere and for the household on the home Wi-Fi. Logs: $LOG_DIR"

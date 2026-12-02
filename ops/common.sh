@@ -9,6 +9,7 @@ API_LABEL="com.movienest.api"
 WEB_LABEL="com.movienest.web"
 NAME_LABEL="com.movienest.name"
 HERE_LABEL="com.movienest.name-here"
+AWAKE_LABEL="com.movienest.awake"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 mkdir -p "$LOG_DIR"
 

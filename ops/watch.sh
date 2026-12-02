@@ -32,6 +32,8 @@ fi
 # anywhere else it is registered on this Mac only, never on that network (run-name-here.sh)
 if [ -n "$home_mac" ] && [ -n "$current" ] && [ "$(pad "$current")" = "$(pad "$home_mac")" ]; then
   running "$HERE_LABEL" && launchctl bootout "$DOMAIN/$HERE_LABEL"
+  # Awake at home, plugged in or not, so roommates can watch
+  running "$AWAKE_LABEL" || { log "home Wi-Fi: keeping this Mac awake"; launchctl bootstrap "$DOMAIN" "$AGENTS/$AWAKE_LABEL.plist"; }
   if ! running "$NAME_LABEL"; then
     log "home Wi-Fi: announcing movienest.local"
     launchctl bootstrap "$DOMAIN" "$AGENTS/$NAME_LABEL.plist"
@@ -43,6 +45,10 @@ else
   if running "$NAME_LABEL"; then
     log "not on the home Wi-Fi (router ${current:-none}): no longer announcing movienest.local"
     launchctl bootout "$DOMAIN/$NAME_LABEL"
+  fi
+  if running "$AWAKE_LABEL"; then
+    log "away from home: letting this Mac sleep again"
+    launchctl bootout "$DOMAIN/$AWAKE_LABEL"
   fi
   running "$HERE_LABEL" || launchctl bootstrap "$DOMAIN" "$AGENTS/$HERE_LABEL.plist"
 fi
