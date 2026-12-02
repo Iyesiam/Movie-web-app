@@ -36,7 +36,9 @@ the home Wi-Fi only. Pages tell search engines to stay away.
   for TVs that don't open `.local` names. The backend lets them in only from a
   home-network address and only while this computer is connected to the router
   set in `HOME_ROUTER_MAC`, so on a café's Wi-Fi nobody else gets in, not even
-  to a sign-in page. This computer always can, wherever it is. `frontend/server.mjs` records each device's real address
+  to a sign-in page. This computer always can, wherever it is, and away from home
+  `ops/run-name-here.sh` keeps http://movienest.local working on it alone (registered
+  on its own loopback, never announced to the network it is on). `frontend/server.mjs` records each device's real address
   for these checks (a device can't claim to be this computer).
 
 - **Home**: big slides of what's trending, changing every 3 seconds, Continue watching, and rows
@@ -106,7 +108,8 @@ the home Wi-Fi, with nobody starting anything:
 - a watcher (`ops/watch.sh`) runs at login, every minute and whenever the network
   changes. It keeps MySQL, the API and the website running wherever the Mac is
   (on this Mac, MovieNest works anywhere), and announces `movienest.local` only
-  on the home router's network (`HOME_ROUTER_MAC`).
+  on the home router's network (`HOME_ROUTER_MAC`); anywhere else the name is
+  registered for this Mac alone, so the same address works on it everywhere.
 - launchd restarts the API or the website if either stops. The website is
   rebuilt first when the code changed since the last build.
 - `bash ops/status.sh` shows what is running; logs are in

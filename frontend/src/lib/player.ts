@@ -20,3 +20,18 @@ export function animePlayer(id: number, episode: number, color: string) {
 
 /** The permissions the player asks for, as given by vidy.st. */
 export const PLAYER_ALLOW = "encrypted-media; autoplay *; fullscreen *";
+
+/**
+ * Whether the player's site can be reached from this network. A filtered network
+ * (offices, schools) blocks it, and the frame would only show the browser's grey
+ * error page. One small request, without reading the answer: it only fails when
+ * the site can't be reached at all (blocked, the firewall's own certificate, offline).
+ */
+export async function playerReachable(timeoutMs = 8000): Promise<boolean> {
+  try {
+    await fetch(`${PLAYER_URL}/favicon.ico?check=${Date.now()}`, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    return true;
+  } catch {
+    return false;
+  }
+}
