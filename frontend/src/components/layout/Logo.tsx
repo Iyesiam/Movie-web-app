@@ -12,7 +12,7 @@ export function LogoMark({ size = "md" }: { size?: "md" | "lg" }) {
 
 export function Logo({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5 rounded-full pr-2" aria-label="MovieNest home">
+    <Link href={href} className="flex shrink-0 items-center gap-2.5 rounded-full pr-2" aria-label="MovieNest home">
       <LogoMark />
       <span className="text-lg font-semibold tracking-tight text-ink">
         Movie<span className="text-brand">Nest</span>

@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
         <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 rounded-full bg-surface/85 px-2.5 shadow-card backdrop-blur-xl">
           <Logo />
-          <nav aria-label="Main" className="ml-2 hidden items-center gap-1 lg:flex">
+          <nav aria-label="Main" className="ml-2 hidden shrink-0 items-center gap-1 lg:flex">
             {nav.map((item) => {
               const on = active === item.href;
               return (
@@ -88,18 +88,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={on ? "page" : undefined}
+                  aria-label={item.label}
+                  title={item.label}
                   className={cn(
-                    "flex h-10 items-center gap-1.5 rounded-full pr-3.5 pl-1.5 text-sm font-medium transition-colors",
+                    "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-1.5 text-sm font-medium whitespace-nowrap transition-colors xl:pr-3.5",
                     on ? "bg-ink text-on-ink" : "text-ink-2 hover:bg-subtle",
                   )}
                 >
                   <IconCircle icon={item.icon} size="md" tone={on ? "inherit" : "subtle"} />
-                  {item.label}
+                  {/* names from 1280px; between 1024 and 1280 the icons alone, so the search keeps its room */}
+                  <span className="hidden xl:inline" aria-hidden>
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}
           </nav>
-          <div className="ml-auto hidden w-full max-w-sm md:block">
+          <div className="ml-auto hidden min-w-0 flex-1 md:block md:max-w-sm">
             <Suspense fallback={null}>
               <SearchTrigger onOpen={openSearch} />
             </Suspense>
