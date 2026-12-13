@@ -9,6 +9,7 @@ import * as auth from "../controllers/authController.js";
 import * as catalog from "../controllers/catalogController.js";
 import * as library from "../controllers/libraryController.js";
 import * as household from "../controllers/householdController.js";
+import * as playback from "../controllers/playbackController.js";
 
 export const healthRoutes = Router()
   .get(
@@ -55,6 +56,13 @@ export const catalogRoutes = Router()
   .get("/anime/:id", h(catalog.anime))
   .get("/person/:id", h(catalog.person))
   .get("/staff/:id", h(catalog.staff));
+
+// What the watch page adds to the player: skip times and subtitles
+export const playbackRoutes = Router()
+  .use(authenticate)
+  .get("/skips/:kind/:id", h(playback.skips))
+  .get("/subtitles/file/:file", h(playback.subtitleFile))
+  .get("/subtitles/:kind/:id", h(playback.subtitles));
 
 export const libraryRoutes = Router()
   .use(authenticate)

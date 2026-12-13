@@ -58,6 +58,7 @@ export type Provider = { name: string; logo: string | null };
 export type Providers = { region: string; link: string | null; stream: Provider[]; rent: Provider[]; buy: Provider[] } | null;
 
 export type MovieDetails = Title & {
+  imdbId: string | null;
   tagline: string;
   releaseDate: string | null;
   runtime: number | null;
@@ -73,6 +74,7 @@ export type MovieDetails = Title & {
 export type SeasonSummary = { number: number; name: string; episodeCount: number; airDate: string | null; poster: string | null };
 
 export type SeriesDetails = Title & {
+  imdbId: string | null;
   tagline: string;
   firstAirDate: string | null;
   status: string | null;
@@ -92,6 +94,8 @@ export type Episode = { number: number; name: string; overview?: string; still: 
 export type Season = { number: number; name: string; overview: string; episodes: Episode[] };
 
 export type AnimeDetails = Title & {
+  /** MyAnimeList's number for it, when AniList knows it */
+  malId: number | null;
   totalEpisodes: number | null;
   status: string;
   duration: number | null;
@@ -131,3 +135,7 @@ export type User = { id: number; email: string | null; fullName: string; role: R
 export type Member = { id: number; fullName: string; email: string; createdAt: string; lastSignInAt: string | null };
 export type Household = { members: Member[]; guestAccess: boolean; selfSignup: { on: boolean; hint: string | null }; name: string; address: string | null; homeNetwork: { configured: boolean; onHomeNow: boolean } };
 export type AuthStatus = { needsSetup: boolean; tmdbConfigured: boolean; guestAccess: boolean; selfSignup: boolean; joinHint: string | null; onThisComputer: boolean };
+
+/** A part of an episode the player can jump past, in seconds. */
+export type SkipSegment = { type: "intro" | "recap" | "credits"; start: number; end: number };
+export type Skips = { status: "found" | "none" | "unavailable"; segments: SkipSegment[] };

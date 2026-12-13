@@ -4,7 +4,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import compression from "compression";
 import { env } from "./config/env.js";
-import { authRoutes, catalogRoutes, healthRoutes, householdRoutes, libraryRoutes } from "./routes/index.js";
+import { authRoutes, catalogRoutes, healthRoutes, householdRoutes, libraryRoutes, playbackRoutes } from "./routes/index.js";
 import { homeOnly } from "./middleware/homeOnly.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
@@ -27,6 +27,7 @@ app.use("/health", healthRoutes);
 app.use("/auth", authRoutes);
 app.use("/catalog", catalogRoutes);
 app.use("/library", libraryRoutes);
+app.use("/playback", playbackRoutes);
 app.use("/household", householdRoutes);
 
 app.use(notFound);

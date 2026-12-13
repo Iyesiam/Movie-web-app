@@ -58,7 +58,20 @@ the home Wi-Fi only. Pages tell search engines to stay away.
 - **Player** (`/watch/...`): the vidy.st player in the accent colour, with the
   next and previous episode, across seasons. Opening an episode moves Continue
   watching to it and counts it on the dashboard (a reload within 30 minutes is
-  not counted twice).
+  not counted twice). Under the player:
+  - **Skip intro / recap / credits**: a button on the video while they play, or
+    skipped by themselves (a switch). Times come from introdb.app (series, by IMDb
+    id) and AniSkip (anime, by MyAnimeList id); films have none. Neither player
+    can be told to jump, so a skip reloads it at the end of the part skipped; the
+    credits' button goes to the next episode.
+  - **MovieNest subtitles**: found on OpenSubtitles by IMDb id (films, series) in a
+    chosen language, or an .srt / .vtt file from the computer (the only way for
+    anime). MovieNest draws them over the video from the player's own clock, so
+    they can be moved **Earlier** / **Later** by half a second, or lined up with
+    **I hear it now** on the next line. The timing is remembered per title. Use
+    MovieNest's **Full screen** button to keep them (and Skip) on screen.
+  - **Player**: vidy.st or VidLink, remembered per title. For anime, VidLink also
+    has the **English dub** (falling back to subtitled when there is none).
 - **My list**, **Dashboard** (plays, titles, last 7 days, plays by month as a
   chart or a table, top genres) and **Settings** (light / dark / like my Mac,
   accent colour, whether TMDB is connected).
@@ -70,9 +83,13 @@ The player's addresses:
 | Movie | `https://www.vidy.st/movie/{tmdbId}?color=DC2626` |
 | Series episode | `https://www.vidy.st/tv/{tmdbId}/{season}/{episode}?color=…&nextEpisode=true&episodeSelector=true` |
 | Anime episode | `https://www.vidy.st/anime/{anilistId}/{episode}?color=…&nextEpisode=true&episodeSelector=true` |
+| VidLink movie / episode | `https://vidlink.pro/movie/{tmdbId}` · `https://vidlink.pro/tv/{tmdbId}/{season}/{episode}` |
+| VidLink anime | `https://vidlink.pro/anime/{malId}/{episode}/{sub or dub}?fallback=true` |
+
+A start second is `progress=` on vidy.st and `startAt=` on VidLink.
 
 shown in an iframe with `allow="encrypted-media; autoplay *; fullscreen *"`.
-The player refuses to run inside a sandbox, so its ads can open tabs: close them,
+The players refuse to run inside a sandbox, so their ads can open tabs: close them,
 and never install anything it offers.
 
 ## Running it

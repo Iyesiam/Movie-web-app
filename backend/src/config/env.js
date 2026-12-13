@@ -40,6 +40,13 @@ export const env = {
   },
   // AniList's public GraphQL API needs no key
   anilistUrl: process.env.ANILIST_URL || "https://graphql.anilist.co",
+  // Where intros, recaps and credits start and end (no keys): introdb.app for
+  // series episodes (by IMDb id), AniSkip for anime (by MyAnimeList id)
+  introDbUrl: process.env.INTRODB_URL || "https://api.introdb.app",
+  aniSkipUrl: process.env.ANISKIP_URL || "https://api.aniskip.com",
+  // Subtitles: OpenSubtitles' public search (no key) and its download server
+  openSubtitlesUrl: process.env.OPENSUBTITLES_URL || "https://rest.opensubtitles.org",
+  openSubtitlesDownloadUrl: process.env.OPENSUBTITLES_DOWNLOAD_URL || "https://dl.opensubtitles.org",
   // How long an answer from TMDB or AniList is reused, in minutes
   cacheMinutes: Number(process.env.CACHE_MINUTES || 30),
   db: {

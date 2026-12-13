@@ -198,6 +198,7 @@ export async function anime(id) {
     `query ($id: Int) {
       Media(id: $id, type: ANIME) {
         ${LIST_FIELDS}
+        idMal
         isAdult
         duration
         season
@@ -225,6 +226,8 @@ export async function anime(id) {
 
   return {
     ...toTitle(raw),
+    // MyAnimeList's number for it: skip times and the second player go by it
+    malId: raw.idMal ?? null,
     totalEpisodes: raw.episodes ?? null,
     status: raw.status,
     duration: raw.duration ?? null,

@@ -4,6 +4,7 @@
 // so the tests need neither the internet nor a real key.
 import assert from "node:assert/strict";
 import http from "node:http";
+import { gzipSync } from "node:zlib";
 
 export const PASSWORD = "correct-horse-battery";
 export const OWNER = { fullName: "Test Owner", email: "owner@movienest.test", password: PASSWORD };
@@ -101,7 +102,7 @@ function tmdbAnswer(path, url) {
   if (path === "/search/multi") return page([{ ...movieRow(7, "Found Movie"), media_type: "movie" }, { ...tvRow(8, "Found Show"), media_type: "tv" }, { id: 287, name: "Found Person", media_type: "person", profile_path: "/p.jpg", known_for_department: "Acting" }]);
   if (path === "/movie/550") {
     return {
-      ...movieRow(550, "Fight Club"), genres: [{ id: 18, name: "Drama" }], tagline: "Mischief.", runtime: 139, vote_count: 30000,
+      ...movieRow(550, "Fight Club"), imdb_id: "tt0137523", genres: [{ id: 18, name: "Drama" }], tagline: "Mischief.", runtime: 139, vote_count: 30000,
       credits: { cast: [{ id: 287, name: "Brad Pitt", character: "Tyler", profile_path: "/brad.jpg" }], crew: [{ job: "Director", name: "David Fincher" }] },
       videos: { results: [{ site: "YouTube", type: "Teaser", key: "teaser1" }, { site: "YouTube", type: "Trailer", official: true, key: "trailer1", name: "Official Trailer" }] },
       recommendations: { results: [movieRow(13, "Se7en")] },
@@ -114,7 +115,7 @@ function tmdbAnswer(path, url) {
       // dated today but not yet aired in its own country: TMDB still calls it "next"
       next_episode_to_air: { air_date: today(), season_number: 1, episode_number: 10, name: "Fire and Blood" },
       seasons: [{ season_number: 0, name: "Specials", episode_count: 3 }, { season_number: 1, name: "Season 1", episode_count: 10, air_date: "2011-04-17" }],
-      created_by: [{ name: "D. B. Weiss" }], credits: { cast: [] }, videos: { results: [] }, recommendations: { results: [] }, "watch/providers": { results: {} },
+      created_by: [{ name: "D. B. Weiss" }], external_ids: { imdb_id: "tt0944947" }, credits: { cast: [] }, videos: { results: [] }, recommendations: { results: [] }, "watch/providers": { results: {} },
     };
   }
   if (path === "/tv/1399/season/1") {
@@ -158,7 +159,7 @@ function animeAnswer(query, variables) {
     return {
       Media: {
         ...animeRow(21, "One Piece", { status: "RELEASING", episodes: null, nextAiringEpisode: { episode: 5, airingAt: 1_900_000_000 } }),
-        isAdult: false, duration: 24, season: "FALL", studios: { nodes: [{ name: "Toei" }] }, trailer: { id: "op-trailer", site: "youtube" },
+        idMal: 21, isAdult: false, duration: 24, season: "FALL", studios: { nodes: [{ name: "Toei" }] }, trailer: { id: "op-trailer", site: "youtube" },
         streamingEpisodes: [{ title: "Episode 2 - The Great Swordsman", thumbnail: "https://img.test/e2.jpg" }],
         characters: { edges: [{ role: "MAIN", node: { name: { full: "Luffy" }, image: { medium: "https://img.test/luffy.jpg" } }, voiceActors: [{ id: 95075, name: { full: "Mayumi Tanaka" } }] }] },
         recommendations: { nodes: [{ mediaRecommendation: { ...animeRow(30, "Naruto"), isAdult: false } }, { mediaRecommendation: { ...animeRow(31, "Adult"), isAdult: true } }] },
@@ -167,6 +168,50 @@ function animeAnswer(query, variables) {
   }
   const title = variables.search ? `Search ${variables.search}` : `Anime ${variables.sort?.[0]} ${variables.genre ?? ""}`.trim();
   return { Page: { pageInfo: { currentPage: variables.page ?? 1, lastPage: 3 }, media: [animeRow(21, title)] } };
+}
+
+/** A gzipped SRT file in Windows-1252 (as many older subtitles are), with OpenSubtitles' advert in it. */
+export const SRT_FILE = gzipSync(Buffer.from(
+  "1\r\n00:00:01,000 --> 00:00:03,500\r\nWinter is coming, caf\xe9.\r\n\r\n2\r\n00:00:05,000 --> 00:00:06,000\r\nSupport us and become VIP member\r\nto remove all ads from www.OpenSubtitles.org\r\n",
+  "latin1",
+));
+
+/** What the fake introdb.app, AniSkip and OpenSubtitles answer: [status, body]. */
+function extraAnswer(url) {
+  const p = url.pathname;
+  if (p === "/introdb/segments") {
+    if (url.searchParams.get("imdb_id") !== "tt0944947") return [400, { error: "Invalid query params." }];
+    if (url.searchParams.get("episode") === "9") return [503, { error: "down" }];
+    if (url.searchParams.get("episode") !== "1") return [200, { intro: null, recap: null, outro: null }];
+    return [200, { intro: { start_sec: 60, end_sec: 110.25 }, recap: { start_sec: 0, end_sec: 1 }, outro: { start_sec: 3300, end_sec: 3400 } }];
+  }
+  if (p === "/aniskip/v2/skip-times/21/1") {
+    return [200, { found: true, results: [
+      { interval: { startTime: 1310, endTime: 1400 }, skipType: "ed" },
+      { interval: { startTime: 3.2, endTime: 93.2 }, skipType: "op" },
+      { interval: { startTime: 5, endTime: 95 }, skipType: "mixed-op" },
+    ] }];
+  }
+  if (p.startsWith("/aniskip/")) return [404, { found: false, results: [] }];
+  const row = (file, name, extra = {}) => ({
+    IDSubtitleFile: String(file), SubFileName: `${name}.srt`, SubFormat: "srt", SubEncoding: "CP1252", LanguageName: "English",
+    SubHearingImpaired: "0", SubDownloadsCnt: "10", SubBad: "0", SeriesSeason: "1", SeriesEpisode: "1",
+    SubDownloadLink: `https://dl.opensubtitles.org/en/download/src-api/vrf-19ec0c63/filead/${file}.gz`, ...extra,
+  });
+  if (p === "/opensubtitles/search/episode-1/imdbid-0944947/season-1/sublanguageid-eng") {
+    return [200, [
+      row(111, "GoT S01E01 HI", { SubHearingImpaired: "1", SubDownloadsCnt: "50" }),
+      row(222, "GoT S01E01 WEB", { SubDownloadsCnt: "900" }),
+      row(333, "GoT S01E01 ass", { SubFormat: "ass" }),
+      row(444, "GoT S01E02 wrong episode", { SeriesEpisode: "2" }),
+      row(111, "GoT S01E01 HI again"),
+    ]];
+  }
+  if (p === "/opensubtitles/search/imdbid-0137523/sublanguageid-fre") return [200, [row(555, "Fight Club FR", { LanguageName: "French" })]];
+  if (p.startsWith("/opensubtitles/search/")) return [200, []];
+  if (p === "/subdl/en/download/src-api/vrf-19ec0c63/filead/222.gz") return [200, SRT_FILE, "application/force-download"];
+  if (p === "/subdl/en/download/src-api/vrf-19ec0c63/filead/999.gz") return [200, "<!DOCTYPE html><html>limit</html>", "text/html"];
+  return null;
 }
 
 /** Starts the fake TMDB + AniList; sets the env before the app reads it. */
@@ -185,6 +230,12 @@ async function startFakeSources() {
       if (req.headers.authorization !== "Bearer test-token") return send(401, { status_message: "Invalid API key" });
       const answer = tmdbAnswer(url.pathname.slice(5), url);
       return answer ? send(200, answer) : send(404, { status_message: "not found" });
+    }
+    const extra = extraAnswer(url);
+    if (extra) {
+      const [status, data, type] = extra;
+      res.writeHead(status, { "Content-Type": type ?? "application/json" });
+      return res.end(Buffer.isBuffer(data) || typeof data === "string" ? data : JSON.stringify(data));
     }
     if (url.pathname === "/anilist") {
       const { query, variables } = JSON.parse(body);
@@ -214,6 +265,12 @@ export async function startSuite({ tmdbToken = "test-token" } = {}) {
   // env was read when first imported: set what this suite needs
   Object.assign(env.tmdb, { token: tmdbToken, apiUrl: `${fake.base}/tmdb`, imageUrl: "https://img.tmdb.test", region: "RW" });
   env.anilistUrl = `${fake.base}/anilist`;
+  Object.assign(env, {
+    introDbUrl: `${fake.base}/introdb`,
+    aniSkipUrl: `${fake.base}/aniskip`,
+    openSubtitlesUrl: `${fake.base}/opensubtitles`,
+    openSubtitlesDownloadUrl: `${fake.base}/subdl`,
+  });
 
   const { migrate } = await import("../src/db/migrate.js");
   await migrate();
@@ -263,6 +320,7 @@ export async function startSuite({ tmdbToken = "test-token" } = {}) {
   return {
     call,
     owner,
+    baseUrl,
     pool,
     env,
     clearCache,

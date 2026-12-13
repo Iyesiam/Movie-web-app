@@ -203,7 +203,7 @@ export function homeRelease(raw, now = new Date()) {
 }
 
 export const MOVIE_EXTRAS = "credits,videos,recommendations,watch/providers,release_dates";
-export const SERIES_EXTRAS = "credits,videos,recommendations,watch/providers";
+export const SERIES_EXTRAS = "credits,videos,recommendations,watch/providers,external_ids";
 
 function castOf(credits) {
   return (credits?.cast ?? []).slice(0, 12).map((c) => ({ person: { source: "tmdb", id: c.id }, name: c.name, role: c.character || "", photo: image(c.profile_path, "w185") }));
@@ -225,6 +225,7 @@ export async function movie(id) {
   const raw = await tmdb(`/movie/${id}`, { append_to_response: MOVIE_EXTRAS });
   return {
     ...toTitle(raw, "movie"),
+    imdbId: raw.imdb_id || null,
     genres: raw.genres.map((g) => g.name),
     tagline: raw.tagline || "",
     releaseDate: raw.release_date || null,
@@ -248,6 +249,7 @@ export async function series(id) {
     .sort((a, b) => (a.number === 0) - (b.number === 0) || a.number - b.number);
   return {
     ...toTitle(raw, "tv"),
+    imdbId: raw.external_ids?.imdb_id || null,
     genres: raw.genres.map((g) => g.name),
     tagline: raw.tagline || "",
     firstAirDate: raw.first_air_date || null,
