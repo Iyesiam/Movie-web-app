@@ -51,6 +51,7 @@ import { homeReleaseWords } from "@/components/titles/HomeRelease";
 import { startListening, canListen } from "@/lib/tabListener";
 import {
   ListenButton,
+  OverFullScreen,
   SkipButton,
   SourceCard,
   SubtitleLayer,
@@ -304,8 +305,14 @@ export function WatchView({
   // Full screen for the player with MovieNest's subtitles and Skip button on it
   const stage = useRef<HTMLDivElement>(null);
   const [fullScreen, setFullScreen] = useState(false);
+  // the player's own full screen: MovieNest's subtitles and Skip button go on top of it
+  const [playerFull, setPlayerFull] = useState(false);
   useEffect(() => {
-    const onChange = () => setFullScreen(document.fullscreenElement === stage.current && stage.current !== null);
+    const onChange = () => {
+      const el = document.fullscreenElement;
+      setFullScreen(el === stage.current && stage.current !== null);
+      setPlayerFull(el instanceof HTMLIFrameElement && Boolean(stage.current?.contains(el)));
+    };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
@@ -313,6 +320,22 @@ export function WatchView({
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
     else stage.current?.requestFullscreen().catch(() => undefined);
   };
+  // "F" turns full screen on and off, as on video sites (not while typing somewhere)
+  const toggleRef = useRef(toggleFullScreen);
+  toggleRef.current = toggleFullScreen;
+  useEffect(() => {
+    if (heldBack) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "f" && e.key !== "F") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+      e.preventDefault();
+      toggleRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [heldBack]);
   // Chrome's "share this tab" window would drop full screen, so it is only asked for outside it
   const wantsListening = !fullScreen && subs.on && subs.auto && Boolean(subs.rawCues) && !subs.byHand && canListen() && ["off", "refused", "silent"].includes(sync.listening);
 
@@ -375,13 +398,29 @@ export function WatchView({
             : "relative animate-rise overflow-hidden rounded-card bg-night shadow-pop"
         }
       >
-        {subs.cues && src && !heldBack && reachable !== false && (
+        {subs.cues && src && !heldBack && reachable !== false && !playerFull && (
           <SubtitleLayer cues={subs.cues} offset={subs.offset} clock={clock} />
+        )}
+        {playerFull && (
+          <OverFullScreen>
+            {subs.cues && src && !heldBack && reachable !== false && (
+              <SubtitleLayer cues={subs.cues} offset={subs.offset} clock={clock} />
+            )}
+            {skippable && countdown === null && !heldBack && (
+              <div className="pointer-events-auto">
+                <SkipButton
+                  label={skippable.type === "credits" ? "Next episode" : SKIP_LABEL[skippable.type]}
+                  icon={skippable.type === "credits" ? ChevronRight : SkipForward}
+                  onClick={() => skip(skippable)}
+                />
+              </div>
+            )}
+          </OverFullScreen>
         )}
         {wantsListening && src && !heldBack && reachable !== false && (
           <ListenButton onClick={() => startListening()} />
         )}
-        {skippable && countdown === null && !heldBack && (
+        {skippable && countdown === null && !heldBack && !playerFull && (
           <SkipButton
             label={skippable.type === "credits" ? "Next episode" : SKIP_LABEL[skippable.type]}
             icon={skippable.type === "credits" ? ChevronRight : SkipForward}
@@ -461,6 +500,8 @@ export function WatchView({
               <Button
                 icon={fullScreen ? Minimize : Maximize}
                 variant="secondary"
+                title="Full screen (F)"
+                aria-keyshortcuts="F"
                 onClick={toggleFullScreen}
               >
                 Full screen

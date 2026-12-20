@@ -93,6 +93,39 @@ export function SubtitleLayer({ cues, offset, clock }: { cues: Cue[]; offset: nu
   );
 }
 
+/**
+ * Over the player's own full screen. The page can't put anything above a full-screen frame,
+ * except a popover, which the browser shows on top of it. Clicks go through to the player.
+ */
+export function OverFullScreen({ children }: { children: React.ReactNode }) {
+  const layer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = layer.current;
+    try {
+      el?.showPopover();
+    } catch {
+      // a browser without popovers just shows the player's full screen as before
+    }
+    return () => {
+      try {
+        el?.hidePopover();
+      } catch {
+        // already closed
+      }
+    };
+  }, []);
+  return (
+    <div
+      ref={layer}
+      popover="manual"
+      style={{ containerType: "inline-size" }}
+      className="pointer-events-none fixed inset-0 m-0 size-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0"
+    >
+      {children}
+    </div>
+  );
+}
+
 /** Over the player's corner while an intro, recap or the credits play. */
 export function SkipButton({ label, icon = SkipForward, onClick }: { label: string; icon?: LucideIcon; onClick: () => void }) {
   return (
