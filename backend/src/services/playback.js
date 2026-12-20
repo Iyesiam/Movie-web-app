@@ -144,10 +144,13 @@ export async function findSubtitles(kind, id, season, episode, lang) {
       name: String(r.SubFileName ?? "Subtitles").replace(/\.(srt|vtt)$/i, ""),
       language: r.LanguageName || lang,
       hearingImpaired: r.SubHearingImpaired === "1",
+      // "forced" files only translate signs and foreign-language bits: almost nothing shows
+      forced: r.SubForeignPartsOnly === "1" || /(^|[^a-z])forced([^a-z]|$)/i.test(String(r.SubFileName ?? "")),
       downloads: Number(r.SubDownloadsCnt) || 0,
     }))
     .filter((f) => f.id && !seen.has(f.id) && seen.add(f.id))
-    .sort((a, b) => b.downloads - a.downloads)
+    // whole-dialogue files first, then the most downloaded
+    .sort((a, b) => Number(a.forced) - Number(b.forced) || b.downloads - a.downloads)
     .slice(0, 20);
   return { supported: true, files };
 }

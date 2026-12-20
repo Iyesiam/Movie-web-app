@@ -5,6 +5,9 @@ import type { LucideIcon } from "lucide-react";
 import {
   AudioLines,
   Captions,
+  Check,
+  ExternalLink,
+  Hand,
   ChevronsLeft,
   ChevronsRight,
   Ear,
@@ -17,6 +20,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { canListen, startListening } from "@/lib/tabListener";
+import type { AutoSyncStatus } from "./useAutoSync";
 import { cn } from "@/lib/cn";
 import type { PlayerClock } from "@/lib/usePlayerClock";
 import type { AnimeAudio, Source } from "@/lib/player";
@@ -158,7 +163,101 @@ export function SourceCard({
 }
 
 /** MovieNest's subtitles: on or off, which file, and the timing. */
-export function SubtitlesCard({ subs, kind, clock }: { subs: Subtitles; kind: Kind; clock: PlayerClock }) {
+/** Over the player while the automatic timing could start: one press lets MovieNest listen. */
+export function ListenButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="absolute top-3 left-3 z-20 inline-flex h-10 animate-pop items-center gap-2 rounded-full bg-black/70 pr-4 pl-1.5 text-sm font-semibold text-white shadow-pop backdrop-blur-md transition-[background-color,transform] hover:bg-black/85 active:scale-[0.97]"
+    >
+      <IconCircle icon={Ear} size="md" tone="inherit" />
+      Time subtitles to the voices
+    </button>
+  );
+}
+
+/** Where this page could listen instead (the same page at localhost, on this Mac). */
+function localhostHref(): string | null {
+  if (typeof window === "undefined" || window.isSecureContext) return null;
+  return `http://localhost${window.location.pathname}${window.location.search}`;
+}
+
+/** What the automatic timing is doing, in words, with what can be done about it. */
+function AutoSyncLine({ subs, sync }: { subs: Subtitles; sync: AutoSyncStatus }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+  let icon: LucideIcon = Ear;
+  let tone: "muted" | "success" | "warning" = "muted";
+  let words: string;
+  let action: React.ReactNode = null;
+  const listen = (label: string) => (
+    <Button icon={Ear} variant="secondary" onClick={() => startListening()}>
+      {label}
+    </Button>
+  );
+  if (subs.byHand) {
+    icon = Hand;
+    words = "You set the timing by hand for this episode, so MovieNest leaves it.";
+    action = (
+      <Button icon={RotateCcw} variant="secondary" onClick={subs.retime}>
+        Let MovieNest time them
+      </Button>
+    );
+  } else if (sync.listening === "unsupported" || !canListen()) {
+    tone = "warning";
+    const here = localhostHref();
+    words = here
+      ? "Listening needs a secure address: open MovieNest at localhost in Chrome on this Mac."
+      : "This browser can't share a tab's sound. Use Chrome or Edge on a computer; until then, time them with the buttons below.";
+    if (here)
+      action = (
+        <a href={here} className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-surface pr-4 pl-1.5 text-sm font-medium text-ink hover:bg-subtle">
+          <IconCircle icon={ExternalLink} size="md" tone="subtle" />
+          Open at localhost
+        </a>
+      );
+  } else if (sync.listening === "off") {
+    words = "Let MovieNest hear the voices and it times the subtitles itself. Chrome asks to share this tab once per visit: keep “Also share tab audio” on. Nothing is recorded.";
+    action = listen("Listen and time them");
+  } else if (sync.listening === "asking") {
+    words = "Waiting for your answer in Chrome’s window…";
+  } else if (sync.listening === "refused") {
+    tone = "warning";
+    words = "Chrome wasn’t allowed to share the tab’s sound, so the timing stays as it is.";
+    action = listen("Ask again");
+  } else if (sync.listening === "silent") {
+    tone = "warning";
+    words = "The tab was shared without its sound. Press again and keep “Also share tab audio” ticked.";
+    action = listen("Ask again");
+  } else if (sync.moved && now - sync.moved.at < 30_000) {
+    icon = Check;
+    tone = "success";
+    words = `Moved ${Math.abs(sync.moved.by).toFixed(1)} s ${sync.moved.by > 0 ? "later" : "earlier"} to match the voices${subs.scale !== 1 ? ", and to this video’s film speed" : ""}.`;
+  } else if (sync.inTime) {
+    icon = Check;
+    tone = "success";
+    words = "In time with the voices. MovieNest keeps checking while it plays.";
+  } else if (sync.heard < 60) {
+    words = `Listening… ${sync.heard} s heard. The first check comes after a minute of the video.`;
+  } else {
+    words = `Listening… ${clockWords(sync.heard)} heard. Not sure yet (little talking so far); checking every 15 seconds.`;
+  }
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-live="polite">
+      <p className={cn("flex min-w-0 items-start gap-2 text-sm", tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-ink-2")}>
+        <IconCircle icon={icon} size="sm" tone={tone === "muted" ? "subtle" : tone} className="mt-px shrink-0" />
+        <span>{words}</span>
+      </p>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+export function SubtitlesCard({ subs, kind, clock, sync }: { subs: Subtitles; kind: Kind; clock: PlayerClock; sync: AutoSyncStatus }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const time = usePlayerSecond(clock);
@@ -234,6 +333,18 @@ export function SubtitlesCard({ subs, kind, clock }: { subs: Subtitles; kind: Ki
           </div>
 
           <SubtitleStatus subs={subs} noSearch={noSearch} fileError={fileError} />
+
+          {subs.cues && (
+            <div className="space-y-3 border-t border-line pt-4">
+              <Toggle
+                checked={subs.auto}
+                onChange={subs.setAuto}
+                label="Time them to the voices automatically"
+                description="MovieNest listens to the tab while the video plays and moves the subtitles until they match."
+              />
+              {subs.auto && <AutoSyncLine subs={subs} sync={sync} />}
+            </div>
+          )}
 
           {subs.cues && (
             <div className="space-y-3 rounded-panel bg-subtle p-4">

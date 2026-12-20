@@ -63,13 +63,16 @@ test("skips: films have none; a missing episode is refused", async () => {
   assert.equal((await get("/playback/skips/book/1?episode=1")).status, 400);
 });
 
-test("subtitles: this episode's SRT files only, one each, most downloaded first", async () => {
+test("subtitles: this episode's SRT files only, one each, whole-dialogue files first, then most downloaded", async () => {
   const res = await get("/playback/subtitles/tv/1399?season=1&episode=1&lang=eng");
   assert.equal(res.status, 200);
   assert.equal(res.body.supported, true);
   assert.deepEqual(res.body.files, [
-    { id: "19ec0c63.222.CP1252", name: "GoT S01E01 WEB", language: "English", hearingImpaired: false, downloads: 900 },
-    { id: "19ec0c63.111.CP1252", name: "GoT S01E01 HI", language: "English", hearingImpaired: true, downloads: 50 },
+    { id: "19ec0c63.222.CP1252", name: "GoT S01E01 WEB", language: "English", hearingImpaired: false, forced: false, downloads: 900 },
+    { id: "19ec0c63.111.CP1252", name: "GoT S01E01 HI", language: "English", hearingImpaired: true, forced: false, downloads: 50 },
+    // signs-only files last, however popular
+    { id: "19ec0c63.666.CP1252", name: "GoT.S01E01.720p-en-forced", language: "English", hearingImpaired: false, forced: true, downloads: 5000 },
+    { id: "19ec0c63.777.CP1252", name: "GoT S01E01 signs", language: "English", hearingImpaired: false, forced: true, downloads: 4000 },
   ]);
   const search = s.fakeRequests.findLast((r) => r.url.pathname.startsWith("/opensubtitles/"));
   assert.equal(search.headers["user-agent"], "TemporaryUserAgent");

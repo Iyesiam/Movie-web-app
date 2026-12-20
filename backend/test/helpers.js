@@ -205,6 +205,8 @@ function extraAnswer(url) {
       row(333, "GoT S01E01 ass", { SubFormat: "ass" }),
       row(444, "GoT S01E02 wrong episode", { SeriesEpisode: "2" }),
       row(111, "GoT S01E01 HI again"),
+      row(666, "GoT.S01E01.720p-en-forced", { SubDownloadsCnt: "5000" }),
+      row(777, "GoT S01E01 signs", { SubForeignPartsOnly: "1", SubDownloadsCnt: "4000" }),
     ]];
   }
   if (p === "/opensubtitles/search/imdbid-0137523/sublanguageid-fre") return [200, [row(555, "Fight Club FR", { LanguageName: "French" })]];

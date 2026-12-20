@@ -3,7 +3,7 @@
 
 export type Cue = { start: number; end: number; lines: string[] };
 
-export type SubtitleFile = { id: string; name: string; language: string; hearingImpaired: boolean; downloads: number };
+export type SubtitleFile = { id: string; name: string; language: string; hearingImpaired: boolean; forced?: boolean; downloads: number };
 export type SubtitleSearch = { supported: boolean; files: SubtitleFile[] };
 
 /** The languages offered, as OpenSubtitles names them. */
