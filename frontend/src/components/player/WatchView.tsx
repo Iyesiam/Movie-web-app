@@ -304,31 +304,17 @@ export function WatchView({
   // Full screen for the player with MovieNest's subtitles and Skip button on it
   const stage = useRef<HTMLDivElement>(null);
   const [fullScreen, setFullScreen] = useState(false);
-  // the player's own full screen hides MovieNest's subtitles: offer MovieNest's instead
-  const [playerFull, setPlayerFull] = useState(false);
-  const subsShowing = Boolean(subs.cues);
   useEffect(() => {
-    const onChange = () => {
-      const el = document.fullscreenElement;
-      setFullScreen(el === stage.current && stage.current !== null);
-      if (el instanceof HTMLIFrameElement && subsShowing) {
-        document.exitFullscreen().catch(() => undefined);
-        setPlayerFull(true);
-      }
-    };
+    const onChange = () => setFullScreen(document.fullscreenElement === stage.current && stage.current !== null);
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
-  }, [subsShowing]);
-  const wantsListening = subs.on && subs.auto && Boolean(subs.rawCues) && !subs.byHand && canListen() && ["off", "refused", "silent"].includes(sync.listening);
+  }, []);
   const toggleFullScreen = () => {
-    setPlayerFull(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
-    else {
-      stage.current?.requestFullscreen().catch(() => undefined);
-      // the same press lets MovieNest listen
-      if (wantsListening) startListening();
-    }
+    else stage.current?.requestFullscreen().catch(() => undefined);
   };
+  // Chrome's "share this tab" window would drop full screen, so it is only asked for outside it
+  const wantsListening = !fullScreen && subs.on && subs.auto && Boolean(subs.rawCues) && !subs.byHand && canListen() && ["off", "refused", "silent"].includes(sync.listening);
 
   // Auto-play next: when the player says the episode ended, count down, then go on
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -392,23 +378,8 @@ export function WatchView({
         {subs.cues && src && !heldBack && reachable !== false && (
           <SubtitleLayer cues={subs.cues} offset={subs.offset} clock={clock} />
         )}
-        {wantsListening && src && !heldBack && reachable !== false && !playerFull && (
+        {wantsListening && src && !heldBack && reachable !== false && (
           <ListenButton onClick={() => startListening()} />
-        )}
-        {playerFull && (
-          <div role="dialog" aria-label="Full screen with subtitles" className="absolute inset-0 z-30 flex animate-pop flex-col items-center justify-center gap-4 bg-black/80 px-6 text-center backdrop-blur-sm">
-            <p className="max-w-md text-sm leading-relaxed text-white/85">
-              MovieNest&rsquo;s subtitles can&rsquo;t show in the player&rsquo;s own full screen. Use MovieNest&rsquo;s instead.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button icon={Maximize} variant="glass" onClick={toggleFullScreen}>
-                Full screen with subtitles
-              </Button>
-              <Button icon={X} variant="glass" onClick={() => setPlayerFull(false)}>
-                Not now
-              </Button>
-            </div>
-          </div>
         )}
         {skippable && countdown === null && !heldBack && (
           <SkipButton
